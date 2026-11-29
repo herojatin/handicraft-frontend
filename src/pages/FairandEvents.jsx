@@ -25,7 +25,7 @@ const AdminEventList = () => {
   return (
     <div className="bg-[#faf7f2] min-h-screen px-6 py-12">
       <h1 className="text-4xl font-bold text-center text-[#5a3e2b] mb-10">
-        Admin Panel - Fairs & Events
+         Fairs & Events
       </h1>
 
       {events.length === 0 ? (
