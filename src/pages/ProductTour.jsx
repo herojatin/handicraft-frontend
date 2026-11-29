@@ -1,11 +1,10 @@
+
 import React, {
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-
-import axios from "axios";
 
 import {
   ArrowLeft,
@@ -17,7 +16,6 @@ import {
 } from "lucide-react";
 
 import Footer from "../components/Footer";
-import { BASE_URL } from "../config/api";
 
 // =====================================================
 // CONFIGURATION
@@ -27,7 +25,21 @@ const PRODUCTS_PER_PAGE = 12;
 const CATEGORIES_PER_PAGE = 12;
 const MAX_VISIBLE_PAGES = 5;
 
-const API_BASE = BASE_URL.replace(/\/$/, "");
+// =====================================================
+// AUTOMATICALLY IMPORT ALL CATEGORY IMAGES
+// =====================================================
+
+// Folder structure:
+// src/assets/products/CategoryName/image.jpg
+
+const importedImages = import.meta.glob(
+  "../assets/products/**/*.{png,jpg,jpeg,jpe,webp,avif,gif}",
+  {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }
+);
 
 // =====================================================
 // HELPERS
@@ -36,187 +48,107 @@ const API_BASE = BASE_URL.replace(/\/$/, "");
 const normalizeText = (value) =>
   String(value ?? "").trim().toLowerCase();
 
-const toArray = (value) => {
-  if (Array.isArray(value)) return value;
+// Convert folder name into readable category name.
 
-  if (
-    value === null ||
-    value === undefined ||
-    value === ""
-  ) {
-    return [];
-  }
-
-  return [value];
+const formatCategoryName = (folderName) => {
+  return folderName
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 };
 
-const getCategoryName = (category) => {
-  if (!category) return "";
+// Extract filename without extension.
 
-  if (
-    typeof category === "string" ||
-    typeof category === "number"
-  ) {
-    return String(category).trim();
-  }
+const getFileName = (path) => {
+  const fileName = path.split("/").pop() || "";
 
-  return String(
-    category.title ??
-      category.name ??
-      category.categoryName ??
-      category.category ??
-      ""
-  ).trim();
-};
-
-const isInactive = (status) => {
-  if (status === undefined || status === null) {
-    return false;
-  }
-
-  return (
-    status === false ||
-    status === 0 ||
-    status === "0" ||
-    ["inactive", "deactive", "disabled"].includes(
-      normalizeText(status)
-    )
-  );
-};
-
-const getCategoryIdentifiers = (category) => {
-  if (!category) return [];
-
-  if (
-    typeof category === "string" ||
-    typeof category === "number"
-  ) {
-    return [normalizeText(category)];
-  }
-
-  return [
-    category._id,
-    category.id,
-    category.serial_id,
-    category.serialId,
-    category.title,
-    category.name,
-    category.categoryName,
-    category.category,
-  ]
-    .filter(
-      (value) =>
-        value !== undefined &&
-        value !== null &&
-        typeof value !== "object" &&
-        String(value).trim() !== ""
-    )
-    .map(normalizeText);
-};
-
-const categoriesMatch = (left, right) => {
-  const leftIdentifiers = getCategoryIdentifiers(left);
-  const rightIdentifiers = getCategoryIdentifiers(right);
-
-  return leftIdentifiers.some((identifier) =>
-    rightIdentifiers.includes(identifier)
-  );
+  return fileName.replace(/\.[^/.]+$/, "");
 };
 
 // =====================================================
-// IMAGE HELPERS
+// BUILD CATEGORY DATA FROM LOCAL ASSETS
 // =====================================================
 
-const getImageUrl = (image) => {
-  if (!image) return "";
+const buildLocalCategories = () => {
+  const categoryMap = new Map();
 
-  const path =
-    typeof image === "string"
-      ? image
-      : image.url ??
-        image.imageUrl ??
-        image.path ??
-        image.src ??
-        image.filename ??
-        image.key ??
-        "";
+  Object.entries(importedImages).forEach(
+    ([path, imageUrl]) => {
+      const normalizedPath = path.replace(/\\/g, "/");
 
-  if (!path || typeof path !== "string") {
-    return "";
-  }
+      const pathParts = normalizedPath.split("/");
 
-  const cleanPath = path.trim().replace(/\\/g, "/");
+      const productsIndex = pathParts.indexOf("products");
 
-  // Complete S3 signed URL or public URL
-  if (/^(https?:\/\/|data:|blob:)/i.test(cleanPath)) {
-    return cleanPath;
-  }
+      if (productsIndex === -1) return;
 
-  // S3 object key: requires backend URL resolution.
-  // Do not assume /uploads/ can serve this key.
-  if (/^products\//i.test(cleanPath)) {
-    return "";
-  }
+      // Category folder immediately after products.
 
-  return `${API_BASE}/${cleanPath.replace(/^\/+/, "")}`;
-};
+      const folderName = pathParts[productsIndex + 1];
 
-const getProductImage = (product) => {
-  if (!product) return "";
+      if (!folderName) return;
 
-  // Priority 1: S3 signed image URLs
-  const signedImages = toArray(product.imageUrls);
+      const categoryId = normalizeText(folderName);
 
-  for (const image of signedImages) {
-    const url = getImageUrl(image);
-    if (url) return url;
-  }
+      if (!categoryMap.has(categoryId)) {
+        categoryMap.set(categoryId, {
+          id: categoryId,
+          name: formatCategoryName(folderName),
+          folderName,
+          previewImages: [],
+          products: [],
+        });
+      }
 
-  // Priority 2: Single signed/public image URL
-  if (product.imageUrl) {
-    const url = getImageUrl(product.imageUrl);
-    if (url) return url;
-  }
+      const category = categoryMap.get(categoryId);
 
-  // Priority 3: Existing image field
-  const images = toArray(
-    product.images ?? product.image
+      // Each image becomes one gallery item.
+
+      category.products.push({
+        id: normalizedPath,
+        galleryImage: imageUrl,
+        imageName: getFileName(normalizedPath),
+        originalPath: normalizedPath,
+      });
+
+      category.previewImages.push(imageUrl);
+    }
   );
 
-  for (const image of images) {
-    const url = getImageUrl(image);
-    if (url) return url;
-  }
+  // Sort images and categories consistently.
 
-  return "";
+  return Array.from(categoryMap.values())
+    .map((category) => {
+      const sortedProducts = [...category.products].sort(
+        (a, b) =>
+          a.originalPath.localeCompare(
+            b.originalPath,
+            undefined,
+            { numeric: true, sensitivity: "base" }
+          )
+      );
+
+      return {
+        ...category,
+        products: sortedProducts,
+        previewImages: sortedProducts.map(
+          (product) => product.galleryImage
+        ),
+      };
+    })
+    .filter((category) => category.products.length > 0)
+    .sort((a, b) =>
+      a.name.localeCompare(
+        b.name,
+        undefined,
+        { numeric: true, sensitivity: "base" }
+      )
+    );
 };
 
-const getCategoryImage = (category) => {
-  if (!category) return "";
+// Build once when the module loads.
 
-  const signedImages = toArray(category.imageUrls);
-
-  for (const image of signedImages) {
-    const url = getImageUrl(image);
-    if (url) return url;
-  }
-
-  if (category.imageUrl) {
-    const url = getImageUrl(category.imageUrl);
-    if (url) return url;
-  }
-
-  const images = toArray(
-    category.images ?? category.image
-  );
-
-  for (const image of images) {
-    const url = getImageUrl(image);
-    if (url) return url;
-  }
-
-  return "";
-};
+const LOCAL_CATEGORIES = buildLocalCategories();
 
 // =====================================================
 // IMAGE COMPONENT
@@ -227,10 +159,7 @@ function PreviewImage({
   alt,
   className = "",
 }) {
-  const validSources = useMemo(
-    () => sources.filter(Boolean),
-    [sources]
-  );
+  const validSources = sources.filter(Boolean);
 
   const [sourceIndex, setSourceIndex] = useState(0);
 
@@ -284,8 +213,7 @@ function Pagination({
 
     let startPage = Math.max(
       1,
-      currentPage -
-        Math.floor(MAX_VISIBLE_PAGES / 2)
+      currentPage - Math.floor(MAX_VISIBLE_PAGES / 2)
     );
 
     if (
@@ -322,9 +250,7 @@ function Pagination({
 
       <button
         type="button"
-        onClick={() =>
-          onPageChange(currentPage - 1)
-        }
+        onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
         aria-label="Previous page"
         className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-md border border-gray-300 bg-white text-[#2b2b2b] hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -382,9 +308,7 @@ function Pagination({
 
           <button
             type="button"
-            onClick={() =>
-              onPageChange(totalPages)
-            }
+            onClick={() => onPageChange(totalPages)}
             className={pageButtonClass(totalPages)}
           >
             {totalPages}
@@ -396,9 +320,7 @@ function Pagination({
 
       <button
         type="button"
-        onClick={() =>
-          onPageChange(currentPage + 1)
-        }
+        onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
         aria-label="Next page"
         className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-md border border-gray-300 bg-white text-[#2b2b2b] hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
@@ -423,7 +345,7 @@ function CategoryCard({
       onClick={onClick}
       className="group w-full text-left bg-white border border-[#e7e2dc] rounded-xl overflow-hidden shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer"
     >
-      {/* ONE CATEGORY IMAGE */}
+      {/* CATEGORY IMAGE */}
 
       <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#f1ede8]">
         <PreviewImage
@@ -433,7 +355,7 @@ function CategoryCard({
         />
       </div>
 
-      {/* CATEGORY NAME ONLY */}
+      {/* CATEGORY NAME */}
 
       <div className="px-4 py-5 sm:px-5">
         <div className="flex items-center justify-between gap-3">
@@ -452,25 +374,23 @@ function CategoryCard({
 }
 
 // =====================================================
-// MAIN COMPONENT
+// MAIN PRODUCT TOUR COMPONENT
 // =====================================================
 
 export default function ProductTour() {
+
   // ===================================================
   // STATES
   // ===================================================
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [categories] = useState(LOCAL_CATEGORIES);
 
   const [selectedCategory, setSelectedCategory] =
     useState(null);
 
   const [categoryPage, setCategoryPage] = useState(1);
-  const [productPage, setProductPage] = useState(1);
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [productPage, setProductPage] = useState(1);
 
   const [selectedImageIndex, setSelectedImageIndex] =
     useState(null);
@@ -480,321 +400,8 @@ export default function ProductTour() {
   // ===================================================
 
   const contentRef = useRef(null);
+
   const closeButtonRef = useRef(null);
-
-  // ===================================================
-  // FETCH PRODUCTS AND CATEGORIES
-  // ===================================================
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    const fetchData = async () => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const [productResult, categoryResult] =
-          await Promise.allSettled([
-            axios.get(`${API_BASE}/api/products`, {
-              signal: controller.signal,
-            }),
-
-            axios.get(`${API_BASE}/api/categories`, {
-              signal: controller.signal,
-            }),
-          ]);
-
-        if (controller.signal.aborted) return;
-
-        // PRODUCTS
-
-        if (productResult.status === "fulfilled") {
-          const response = productResult.value.data;
-
-          const productList = Array.isArray(response)
-            ? response
-            : Array.isArray(response?.products)
-              ? response.products
-              : Array.isArray(response?.data)
-                ? response.data
-                : Array.isArray(response?.data?.products)
-                  ? response.data.products
-                  : [];
-
-          setProducts(productList);
-        } else {
-          console.error(
-            "PRODUCT API ERROR:",
-            productResult.reason
-          );
-
-          setProducts([]);
-        }
-
-        // CATEGORIES
-
-        if (categoryResult.status === "fulfilled") {
-          const response = categoryResult.value.data;
-
-          const categoryList = Array.isArray(response)
-            ? response
-            : Array.isArray(response?.categories)
-              ? response.categories
-              : Array.isArray(response?.data)
-                ? response.data
-                : Array.isArray(response?.data?.categories)
-                  ? response.data.categories
-                  : [];
-
-          setCategories(categoryList);
-        } else {
-          console.error(
-            "CATEGORY API ERROR:",
-            categoryResult.reason
-          );
-
-          setCategories([]);
-        }
-
-        if (
-          productResult.status === "rejected" &&
-          categoryResult.status === "rejected"
-        ) {
-          setError(
-            "Unable to load the collection. Please try again."
-          );
-        }
-      } catch (err) {
-        if (controller.signal.aborted) return;
-
-        console.error(
-          "PRODUCT TOUR FETCH ERROR:",
-          err
-        );
-
-        setError(
-          "Unable to load the collection. Please try again."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchData();
-
-    return () => controller.abort();
-  }, []);
-
-  // ===================================================
-  // PREPARE PRODUCTS WITH IMAGES
-  // ===================================================
-
-  const productsWithImages = useMemo(() => {
-    return products.map((product) => ({
-      ...product,
-      galleryImage: getProductImage(product),
-    }));
-  }, [products]);
-
-  // ===================================================
-  // BUILD CATEGORY OPTIONS
-  // ===================================================
-
-  const categoryOptions = useMemo(() => {
-    const categoryMap = new Map();
-
-    const activeCategories = categories.filter(
-      (category) => !isInactive(category.status)
-    );
-
-    const inactiveCategories = categories.filter(
-      (category) => isInactive(category.status)
-    );
-
-    // -----------------------------------------------
-    // ADD ALL ACTIVE CATEGORIES
-    // -----------------------------------------------
-
-    activeCategories.forEach((category) => {
-      const name = getCategoryName(category);
-
-      if (!name) return;
-
-      const key = normalizeText(name);
-
-      if (!categoryMap.has(key)) {
-        categoryMap.set(key, {
-          id: key,
-          name,
-          originalCategory: category,
-          previewImages: [],
-        });
-      }
-
-      // Category image as a possible fallback
-      const categoryImage = getCategoryImage(category);
-
-      if (categoryImage) {
-        const option = categoryMap.get(key);
-
-        if (!option.previewImages.includes(categoryImage)) {
-          option.previewImages.push(categoryImage);
-        }
-      }
-    });
-
-    // -----------------------------------------------
-    // MATCH PRODUCT IMAGES WITH CATEGORIES
-    // -----------------------------------------------
-
-    productsWithImages.forEach((product) => {
-      const productCategories = toArray(
-        product.category
-      );
-
-      productCategories.forEach((productCategory) => {
-        if (!productCategory) return;
-
-        const inactiveMatch = inactiveCategories.some(
-          (category) =>
-            categoriesMatch(category, productCategory)
-        );
-
-        if (inactiveMatch) return;
-
-        const matchedCategory = activeCategories.find(
-          (category) =>
-            categoriesMatch(category, productCategory)
-        );
-
-        const categoryName = matchedCategory
-          ? getCategoryName(matchedCategory)
-          : getCategoryName(productCategory);
-
-        if (!categoryName) return;
-
-        const key = normalizeText(categoryName);
-
-        if (!categoryMap.has(key)) {
-          categoryMap.set(key, {
-            id: key,
-            name: categoryName,
-            originalCategory:
-              matchedCategory ?? productCategory,
-            previewImages: [],
-          });
-        }
-
-        const option = categoryMap.get(key);
-
-        // Product image is preferred.
-        if (
-          product.galleryImage &&
-          !option.previewImages.includes(
-            product.galleryImage
-          )
-        ) {
-          option.previewImages.unshift(
-            product.galleryImage
-          );
-        }
-      });
-    });
-
-    // -----------------------------------------------
-    // SORT CATEGORIES
-    // -----------------------------------------------
-
-
-return Array.from(categoryMap.values())
-      .map((category) => ({
-        ...category,
-        // Keep all candidates for fallback, but show only one at a time.
-        previewImages: [...new Set(category.previewImages.filter(Boolean))],
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, {
-        sensitivity: "base",
-        numeric: true,
-      }));
-
-  }, [categories, productsWithImages]);
-
-  // Check category image candidates before pagination. A nonempty URL
-  // does not mean that the image is accessible (especially signed S3 URLs).
-  // Keep the existing preview candidates as fallbacks rather than hiding them.
-  const [categoryImageResults, setCategoryImageResults] = useState({});
-  const [checkingCategoryImages, setCheckingCategoryImages] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setCheckingCategoryImages(true);
-    setCategoryImageResults({});
-
-    const checkUrl = (url) => new Promise((resolve) => {
-      const img = new Image();
-      const timer = setTimeout(() => finish(false), 8000);
-      let done = false;
-      function finish(ok) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        img.onload = null;
-        img.onerror = null;
-        resolve(ok);
-      }
-      img.onload = () => finish(true);
-      img.onerror = () => finish(false);
-      img.src = url;
-    });
-
-    (async () => {
-      const results = {};
-      let cursor = 0;
-      const workers = Array.from({ length: Math.min(8, categoryOptions.length) }, async () => {
-        while (cursor < categoryOptions.length && !cancelled) {
-          const category = categoryOptions[cursor++];
-          let workingUrl = "";
-          for (const url of category.previewImages) {
-            if (await checkUrl(url)) {
-              workingUrl = url;
-              break;
-            }
-          }
-          results[category.id] = workingUrl;
-        }
-      });
-      await Promise.all(workers);
-      if (!cancelled) {
-        setCategoryImageResults(results);
-        setCheckingCategoryImages(false);
-      }
-    })();
-
-    return () => { cancelled = true; };
-  }, [categoryOptions]);
-
-  const sortedCategoryOptions = useMemo(() => {
-    return categoryOptions
-      .map((category) => ({
-        ...category,
-        // Verified image first; otherwise retain original URLs as fallback.
-        previewImages: categoryImageResults[category.id]
-          ? [categoryImageResults[category.id]]
-          : category.previewImages,
-        hasWorkingImage: Boolean(categoryImageResults[category.id]),
-      }))
-      .sort((a, b) => {
-        if (a.hasWorkingImage !== b.hasWorkingImage) {
-          return a.hasWorkingImage ? -1 : 1;
-        }
-        return a.name.localeCompare(b.name, undefined, {
-          sensitivity: "base", numeric: true,
-        });
-      });
-  }, [categoryOptions, categoryImageResults]);
 
   // ===================================================
   // ACTIVE CATEGORY
@@ -802,41 +409,18 @@ return Array.from(categoryMap.values())
 
   const activeCategory = useMemo(() => {
     return (
-      categoryOptions.find(
-        (category) =>
-          category.id === selectedCategory
+      categories.find(
+        (category) => category.id === selectedCategory
       ) ?? null
     );
-  }, [categoryOptions, selectedCategory]);
-
-  // ===================================================
-  // FILTER PRODUCTS
-  // ===================================================
-
-  const filteredProducts = useMemo(() => {
-    if (!activeCategory) return [];
-
-    return productsWithImages.filter((product) => {
-      const productCategories = toArray(
-        product.category
-      );
-
-      return productCategories.some(
-        (productCategory) =>
-          categoriesMatch(
-            activeCategory.originalCategory,
-            productCategory
-          )
-      );
-    });
-  }, [productsWithImages, activeCategory]);
+  }, [categories, selectedCategory]);
 
   // ===================================================
   // CATEGORY PAGINATION
   // ===================================================
 
   const totalCategoryPages = Math.ceil(
-    sortedCategoryOptions.length / CATEGORIES_PER_PAGE
+    categories.length / CATEGORIES_PER_PAGE
   );
 
   const safeCategoryPage = Math.min(
@@ -847,10 +431,20 @@ return Array.from(categoryMap.values())
   const categoryStartIndex =
     (safeCategoryPage - 1) * CATEGORIES_PER_PAGE;
 
-  const visibleCategories = sortedCategoryOptions.slice(
+  const visibleCategories = categories.slice(
     categoryStartIndex,
     categoryStartIndex + CATEGORIES_PER_PAGE
   );
+
+  // ===================================================
+  // PRODUCTS INSIDE SELECTED CATEGORY
+  // ===================================================
+
+  const filteredProducts = useMemo(() => {
+    if (!activeCategory) return [];
+
+    return activeCategory.products;
+  }, [activeCategory]);
 
   // ===================================================
   // PRODUCT PAGINATION
@@ -897,7 +491,9 @@ return Array.from(categoryMap.values())
 
   const openCategory = (categoryId) => {
     setSelectedCategory(categoryId);
+
     setProductPage(1);
+
     setSelectedImageIndex(null);
 
     scrollToContent();
@@ -905,7 +501,9 @@ return Array.from(categoryMap.values())
 
   const backToCategories = () => {
     setSelectedCategory(null);
+
     setProductPage(1);
+
     setSelectedImageIndex(null);
 
     scrollToContent();
@@ -925,6 +523,7 @@ return Array.from(categoryMap.values())
     }
 
     setCategoryPage(page);
+
     scrollToContent();
   };
 
@@ -942,6 +541,7 @@ return Array.from(categoryMap.values())
     }
 
     setProductPage(page);
+
     scrollToContent();
   };
 
@@ -949,15 +549,11 @@ return Array.from(categoryMap.values())
   // FULLSCREEN IMAGE VIEWER
   // ===================================================
 
-  const galleryProducts = useMemo(() => {
-    return filteredProducts.filter(
-      (product) => product.galleryImage
-    );
-  }, [filteredProducts]);
+  const galleryProducts = filteredProducts;
 
   const openImage = (product) => {
     const index = galleryProducts.findIndex(
-      (item) => item === product
+      (item) => item.id === product.id
     );
 
     if (index !== -1) {
@@ -1011,18 +607,27 @@ return Array.from(categoryMap.values())
       }
 
       if (event.key === "ArrowRight") {
-        navigateImage(1);
+        setSelectedImageIndex((previous) => {
+          if (previous === null) return null;
+
+          return (
+            previous + 1 + galleryProducts.length
+          ) % galleryProducts.length;
+        });
       }
 
       if (event.key === "ArrowLeft") {
-        navigateImage(-1);
+        setSelectedImageIndex((previous) => {
+          if (previous === null) return null;
+
+          return (
+            previous - 1 + galleryProducts.length
+          ) % galleryProducts.length;
+        });
       }
     };
 
-    window.addEventListener(
-      "keydown",
-      handleKeyDown
-    );
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.body.style.overflow =
@@ -1033,10 +638,7 @@ return Array.from(categoryMap.values())
         handleKeyDown
       );
     };
-  }, [
-    selectedImageIndex !== null,
-    galleryProducts.length,
-  ]);
+  }, [selectedImageIndex, galleryProducts.length]);
 
   // ===================================================
   // JSX
@@ -1044,14 +646,17 @@ return Array.from(categoryMap.values())
 
   return (
     <div className="min-h-screen flex flex-col bg-[#faf7f2]">
+
       {/* =================================================
           MAIN CONTENT
       ================================================= */}
 
       <main className="flex-1 w-full pt-36 sm:pt-40 pb-14">
+
         {/* PAGE HEADING */}
 
         <section className="text-center px-5 mb-10">
+
           <p className="text-xs sm:text-sm tracking-[0.35em] text-[#a67c52]">
             OUR COLLECTION
           </p>
@@ -1061,6 +666,7 @@ return Array.from(categoryMap.values())
           </h1>
 
           <div className="w-16 h-[2px] bg-[#a67c52] mx-auto mt-6" />
+
         </section>
 
         {/* =================================================
@@ -1071,187 +677,194 @@ return Array.from(categoryMap.values())
           ref={contentRef}
           className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 scroll-mt-28"
         >
-          {/* LOADING */}
-
-          {(loading || (!selectedCategory && checkingCategoryImages)) && (
-            <div className="text-center py-20 text-[#5a3e2b]">
-              Loading collection images...
-            </div>
-          )}
-
-          {/* ERROR */}
-
-          {!loading && !checkingCategoryImages && error && (
-            <div className="text-center py-20 text-red-600">
-              {error}
-            </div>
-          )}
 
           {/* =================================================
               CATEGORY GALLERY
           ================================================= */}
 
-          {!loading &&
-            !error &&
-            selectedCategory === null && (
-              <>
-                {/* CATEGORY INTRO */}
+          {selectedCategory === null && (
+            <>
 
-                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-semibold text-[#2b2b2b]">
-                      Explore Our Collections
-                    </h2>
+              {/* CATEGORY INTRO */}
 
-                    <p className="text-sm text-gray-500 mt-2">
-                      Select a category to discover
-                      our handcrafted products.
-                    </p>
-                  </div>
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
 
-                  <p className="text-xs sm:text-sm text-gray-500">
-                    {categoryOptions.length} Collections
+                <div>
+
+                  <h2 className="text-xl sm:text-2xl font-semibold text-[#2b2b2b]">
+                    Explore Our Collections
+                  </h2>
+
+                  <p className="text-sm text-gray-500 mt-2">
+                    Select a category to discover
+                    our handcrafted products.
                   </p>
+
                 </div>
 
-                {/* EMPTY CATEGORY LIST */}
+                <p className="text-xs sm:text-sm text-gray-500">
+                  {categories.length} Collections
+                </p>
 
-                {categoryOptions.length === 0 ? (
-                  <div className="text-center py-20 text-gray-500">
-                    No collections available.
+              </div>
+
+              {/* EMPTY CATEGORY LIST */}
+
+              {categories.length === 0 ? (
+
+                <div className="text-center py-20 text-gray-500">
+                  No collections available.
+                  Please check your products folder.
+                </div>
+
+              ) : (
+
+                <>
+
+                  {/* CATEGORY GRID */}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-7">
+
+                    {visibleCategories.map((category) => (
+
+                      <CategoryCard
+                        key={category.id}
+                        category={category}
+                        onClick={() =>
+                          openCategory(category.id)
+                        }
+                      />
+
+                    ))}
+
                   </div>
-                ) : (
-                  <>
-                    {/* CATEGORY GRID */}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-7">
-                      {visibleCategories.map(
-                        (category) => (
-                          <CategoryCard
-                            key={category.id}
-                            category={category}
-                            onClick={() =>
-                              openCategory(category.id)
-                            }
-                          />
-                        )
-                      )}
-                    </div>
+                  {/* CATEGORY PAGINATION */}
 
-                    {/* CATEGORY PAGINATION */}
+                  <Pagination
+                    currentPage={safeCategoryPage}
+                    totalPages={totalCategoryPages}
+                    onPageChange={changeCategoryPage}
+                  />
 
-                    <Pagination
-                      currentPage={safeCategoryPage}
-                      totalPages={totalCategoryPages}
-                      onPageChange={changeCategoryPage}
-                    />
-                  </>
-                )}
-              </>
-            )}
+                </>
+
+              )}
+
+            </>
+          )}
 
           {/* =================================================
-              PRODUCTS INSIDE SELECTED CATEGORY
+              IMAGES INSIDE SELECTED CATEGORY
           ================================================= */}
 
-          {!loading &&
-            !error &&
-            selectedCategory !== null && (
-              <>
-                {/* BACK BUTTON */}
+          {selectedCategory !== null && (
 
-                <button
-                  type="button"
-                  onClick={backToCategories}
-                  className="inline-flex items-center gap-2 text-sm font-medium text-[#2b2b2b] hover:text-[#5a3e2b] transition-colors mb-8 cursor-pointer"
-                >
-                  <ArrowLeft size={18} />
-                  Back to Collections
-                </button>
+            <>
 
-                {/* CATEGORY HEADING */}
+              {/* BACK BUTTON */}
 
-                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-                  <div>
-                    <p className="text-xs tracking-[0.2em] uppercase text-gray-500 mb-2">
-                      Our Collection
-                    </p>
+              <button
+                type="button"
+                onClick={backToCategories}
+                className="inline-flex items-center gap-2 text-sm font-medium text-[#2b2b2b] hover:text-[#5a3e2b] transition-colors mb-8 cursor-pointer"
+              >
 
-                    <h2 className="text-2xl sm:text-3xl font-semibold text-[#2b2b2b]">
-                      {activeCategory?.name || "Products"}
-                    </h2>
-                  </div>
+                <ArrowLeft size={18} />
+
+                Back to Collections
+
+              </button>
+
+              {/* CATEGORY HEADING */}
+
+              <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+
+                <div>
+
+                  <p className="text-xs tracking-[0.2em] uppercase text-gray-500 mb-2">
+                    Our Collection
+                  </p>
+
+                  <h2 className="text-2xl sm:text-3xl font-semibold text-[#2b2b2b]">
+                    {activeCategory?.name || "Products"}
+                  </h2>
+
                 </div>
 
-                {/* EMPTY PRODUCT LIST */}
+                <p className="text-xs sm:text-sm text-gray-500">
+                  {filteredProducts.length} Images
+                </p>
 
-                {filteredProducts.length === 0 ? (
-                  <div className="text-center py-20 text-gray-500">
-                    No products available in this collection.
+              </div>
+
+              {/* EMPTY IMAGE LIST */}
+
+              {filteredProducts.length === 0 ? (
+
+                <div className="text-center py-20 text-gray-500">
+                  No images available in this collection.
+                </div>
+
+              ) : (
+
+                <>
+
+                  {/* IMAGE GRID */}
+
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+
+                    {visibleProducts.map((product) => (
+
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => openImage(product)}
+                        aria-label="View full-size image"
+                        className="group relative aspect-square overflow-hidden rounded-lg bg-white shadow-sm hover:shadow-lg transition-all duration-300 cursor-zoom-in"
+                      >
+
+                        <PreviewImage
+                          sources={[
+                            product.galleryImage,
+                          ]}
+                          alt={product.imageName}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+
+                          <ZoomIn
+                            size={28}
+                            className="text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                          />
+
+                        </div>
+
+                      </button>
+
+                    ))}
+
                   </div>
-                ) : (
-                  <>
-                    {/* PRODUCT IMAGE GRID */}
 
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-                      {visibleProducts.map(
-                        (product, index) => (
-                          <button
-                            key={
-                              product._id ??
-                              product.productId ??
-                              `${product.productCode}-${index}`
-                            }
-                            type="button"
-                            onClick={() =>
-                              openImage(product)
-                            }
-                            disabled={
-                              !product.galleryImage
-                            }
-                            aria-label={`View ${
-                              product.productCode ??
-                              "product"
-                            } image`}
-                            className="group relative aspect-square overflow-hidden rounded-lg bg-white shadow-sm hover:shadow-lg transition-all duration-300 cursor-zoom-in disabled:cursor-default"
-                          >
-                            <PreviewImage
-                              sources={[
-                                product.galleryImage,
-                              ]}
-                              alt={
-                                product.name ||
-                                product.productCode ||
-                                "Handcrafted product"
-                              }
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            />
+                  {/* PRODUCT IMAGE PAGINATION */}
 
-                            {product.galleryImage && (
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                                <ZoomIn
-                                  size={28}
-                                  className="text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                                />
-                              </div>
-                            )}
-                          </button>
-                        )
-                      )}
-                    </div>
+                  <Pagination
+                    currentPage={safeProductPage}
+                    totalPages={totalProductPages}
+                    onPageChange={changeProductPage}
+                  />
 
-                    {/* PRODUCT PAGINATION */}
+                </>
 
-                    <Pagination
-                      currentPage={safeProductPage}
-                      totalPages={totalProductPages}
-                      onPageChange={changeProductPage}
-                    />
-                  </>
-                )}
-              </>
-            )}
+              )}
+
+            </>
+
+          )}
+
         </section>
+
       </main>
 
       {/* =================================================
@@ -1261,10 +874,11 @@ return Array.from(categoryMap.values())
       <Footer />
 
       {/* =================================================
-          FULLSCREEN IMAGE PREVIEW
+          FULLSCREEN IMAGE VIEWER
       ================================================= */}
 
       {selectedImage && (
+
         <div
           className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-4 sm:p-8"
           role="dialog"
@@ -1272,6 +886,7 @@ return Array.from(categoryMap.values())
           aria-label="Product image preview"
           onClick={closeImage}
         >
+
           {/* CLOSE BUTTON */}
 
           <button
@@ -1281,12 +896,15 @@ return Array.from(categoryMap.values())
             aria-label="Close image"
             className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
           >
+
             <X size={25} />
+
           </button>
 
           {/* PREVIOUS IMAGE */}
 
           {galleryProducts.length > 1 && (
+
             <button
               type="button"
               onClick={(event) => {
@@ -1296,19 +914,18 @@ return Array.from(categoryMap.values())
               aria-label="Previous image"
               className="absolute left-3 sm:left-8 z-20 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
             >
+
               <ChevronLeft size={26} />
+
             </button>
+
           )}
 
           {/* FULL IMAGE */}
 
           <img
             src={selectedImage.galleryImage}
-            alt={
-              selectedImage.name ||
-              selectedImage.productCode ||
-              "Full-size product"
-            }
+            alt={selectedImage.imageName}
             onClick={(event) =>
               event.stopPropagation()
             }
@@ -1318,6 +935,7 @@ return Array.from(categoryMap.values())
           {/* NEXT IMAGE */}
 
           {galleryProducts.length > 1 && (
+
             <button
               type="button"
               onClick={(event) => {
@@ -1327,18 +945,26 @@ return Array.from(categoryMap.values())
               aria-label="Next image"
               className="absolute right-3 sm:right-8 z-20 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
             >
+
               <ChevronRight size={26} />
+
             </button>
+
           )}
 
           {/* IMAGE COUNTER */}
 
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/70 text-xs tracking-widest">
+
             {selectedImageIndex + 1} /{" "}
             {galleryProducts.length}
+
           </div>
+
         </div>
+
       )}
+
     </div>
   );
 }
