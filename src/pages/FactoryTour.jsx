@@ -80,7 +80,7 @@ const FactoryTour = () => {
           key={currentIndex}
           src={images[currentIndex]}
           alt={`Factory Tour ${currentIndex + 1}`}
-          className={`w-full h-full object-cover transition-all duration-700 ease-in-out
+          className={`w-full h-full object-contain transition-all duration-700 ease-in-out
             ${
               transitioning
                 ? direction === "next"

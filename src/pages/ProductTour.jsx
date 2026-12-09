@@ -26,14 +26,12 @@ const CATEGORIES_PER_PAGE = 12;
 const MAX_VISIBLE_PAGES = 5;
 
 // =====================================================
-// AUTOMATICALLY IMPORT ALL CATEGORY IMAGES
+// IMPORT ALL PRODUCT TOUR IMAGES
+// Folder: src/assets/productTour/CategoryName/image.jpg
 // =====================================================
 
-// Folder structure:
-// src/assets/products/CategoryName/image.jpg
-
 const importedImages = import.meta.glob(
-  "../assets/products/**/*.{png,jpg,jpeg,jpe,webp,avif,gif}",
+  "../assets/productTour/**/*.{png,jpg,jpeg,jpe,webp,avif,gif}",
   {
     eager: true,
     query: "?url",
@@ -48,20 +46,14 @@ const importedImages = import.meta.glob(
 const normalizeText = (value) =>
   String(value ?? "").trim().toLowerCase();
 
-// Convert folder name into readable category name.
-
-const formatCategoryName = (folderName) => {
-  return folderName
+const formatCategoryName = (folderName) =>
+  folderName
     .replace(/[-_]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-};
-
-// Extract filename without extension.
 
 const getFileName = (path) => {
   const fileName = path.split("/").pop() || "";
-
   return fileName.replace(/\.[^/.]+$/, "");
 };
 
@@ -72,50 +64,40 @@ const getFileName = (path) => {
 const buildLocalCategories = () => {
   const categoryMap = new Map();
 
-  Object.entries(importedImages).forEach(
-    ([path, imageUrl]) => {
-      const normalizedPath = path.replace(/\\/g, "/");
+  Object.entries(importedImages).forEach(([path, imageUrl]) => {
+    const normalizedPath = path.replace(/\\/g, "/");
+    const pathParts = normalizedPath.split("/");
 
-      const pathParts = normalizedPath.split("/");
+    const productTourIndex = pathParts.indexOf("productTour");
 
-      const productsIndex = pathParts.indexOf("products");
+    if (productTourIndex === -1) return;
 
-      if (productsIndex === -1) return;
+    // Category folder immediately after productTour
+    const folderName = pathParts[productTourIndex + 1];
 
-      // Category folder immediately after products.
+    if (!folderName) return;
 
-      const folderName = pathParts[productsIndex + 1];
+    const categoryId = normalizeText(folderName);
 
-      if (!folderName) return;
-
-      const categoryId = normalizeText(folderName);
-
-      if (!categoryMap.has(categoryId)) {
-        categoryMap.set(categoryId, {
-          id: categoryId,
-          name: formatCategoryName(folderName),
-          folderName,
-          previewImages: [],
-          products: [],
-        });
-      }
-
-      const category = categoryMap.get(categoryId);
-
-      // Each image becomes one gallery item.
-
-      category.products.push({
-        id: normalizedPath,
-        galleryImage: imageUrl,
-        imageName: getFileName(normalizedPath),
-        originalPath: normalizedPath,
+    if (!categoryMap.has(categoryId)) {
+      categoryMap.set(categoryId, {
+        id: categoryId,
+        name: formatCategoryName(folderName),
+        folderName,
+        previewImages: [],
+        products: [],
       });
-
-      category.previewImages.push(imageUrl);
     }
-  );
 
-  // Sort images and categories consistently.
+    const category = categoryMap.get(categoryId);
+
+    category.products.push({
+      id: normalizedPath,
+      galleryImage: imageUrl,
+      imageName: getFileName(normalizedPath),
+      originalPath: normalizedPath,
+    });
+  });
 
   return Array.from(categoryMap.values())
     .map((category) => {
@@ -124,7 +106,10 @@ const buildLocalCategories = () => {
           a.originalPath.localeCompare(
             b.originalPath,
             undefined,
-            { numeric: true, sensitivity: "base" }
+            {
+              numeric: true,
+              sensitivity: "base",
+            }
           )
       );
 
@@ -141,12 +126,13 @@ const buildLocalCategories = () => {
       a.name.localeCompare(
         b.name,
         undefined,
-        { numeric: true, sensitivity: "base" }
+        {
+          numeric: true,
+          sensitivity: "base",
+        }
       )
     );
 };
-
-// Build once when the module loads.
 
 const LOCAL_CATEGORIES = buildLocalCategories();
 
@@ -216,12 +202,8 @@ function Pagination({
       currentPage - Math.floor(MAX_VISIBLE_PAGES / 2)
     );
 
-    if (
-      startPage + MAX_VISIBLE_PAGES - 1 >
-      totalPages
-    ) {
-      startPage =
-        totalPages - MAX_VISIBLE_PAGES + 1;
+    if (startPage + MAX_VISIBLE_PAGES - 1 > totalPages) {
+      startPage = totalPages - MAX_VISIBLE_PAGES + 1;
     }
 
     return Array.from(
@@ -271,9 +253,7 @@ function Pagination({
           </button>
 
           {visiblePages[0] > 2 && (
-            <span className="px-1 text-gray-500">
-              ...
-            </span>
+            <span className="px-1 text-gray-500">...</span>
           )}
         </>
       )}
@@ -285,9 +265,7 @@ function Pagination({
           key={page}
           type="button"
           onClick={() => onPageChange(page)}
-          aria-current={
-            currentPage === page ? "page" : undefined
-          }
+          aria-current={currentPage === page ? "page" : undefined}
           className={pageButtonClass(page)}
         >
           {page}
@@ -296,14 +274,10 @@ function Pagination({
 
       {/* LAST PAGE */}
 
-      {visiblePages[visiblePages.length - 1] <
-        totalPages && (
+      {visiblePages[visiblePages.length - 1] < totalPages && (
         <>
-          {visiblePages[visiblePages.length - 1] <
-            totalPages - 1 && (
-            <span className="px-1 text-gray-500">
-              ...
-            </span>
+          {visiblePages[visiblePages.length - 1] < totalPages - 1 && (
+            <span className="px-1 text-gray-500">...</span>
           )}
 
           <button
@@ -335,10 +309,7 @@ function Pagination({
 // CATEGORY CARD
 // =====================================================
 
-function CategoryCard({
-  category,
-  onClick,
-}) {
+function CategoryCard({ category, onClick }) {
   return (
     <button
       type="button"
@@ -347,11 +318,11 @@ function CategoryCard({
     >
       {/* CATEGORY IMAGE */}
 
-      <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#f1ede8]">
+      <div className="relative w-full aspect-[4/3] overflow-hidden bg-[#f1ede8] flex items-center justify-center">
         <PreviewImage
           sources={category.previewImages}
           alt={category.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-contain transition-transform duration-500"
         />
       </div>
 
@@ -378,34 +349,25 @@ function CategoryCard({
 // =====================================================
 
 export default function ProductTour() {
-
-  // ===================================================
   // STATES
-  // ===================================================
 
   const [categories] = useState(LOCAL_CATEGORIES);
 
-  const [selectedCategory, setSelectedCategory] =
-    useState(null);
+  const [selectedCategory, setSelectedCategory] = useState(null);
 
   const [categoryPage, setCategoryPage] = useState(1);
 
   const [productPage, setProductPage] = useState(1);
 
-  const [selectedImageIndex, setSelectedImageIndex] =
-    useState(null);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(null);
 
-  // ===================================================
   // REFS
-  // ===================================================
 
   const contentRef = useRef(null);
 
   const closeButtonRef = useRef(null);
 
-  // ===================================================
   // ACTIVE CATEGORY
-  // ===================================================
 
   const activeCategory = useMemo(() => {
     return (
@@ -415,9 +377,7 @@ export default function ProductTour() {
     );
   }, [categories, selectedCategory]);
 
-  // ===================================================
   // CATEGORY PAGINATION
-  // ===================================================
 
   const totalCategoryPages = Math.ceil(
     categories.length / CATEGORIES_PER_PAGE
@@ -436,9 +396,7 @@ export default function ProductTour() {
     categoryStartIndex + CATEGORIES_PER_PAGE
   );
 
-  // ===================================================
   // PRODUCTS INSIDE SELECTED CATEGORY
-  // ===================================================
 
   const filteredProducts = useMemo(() => {
     if (!activeCategory) return [];
@@ -446,9 +404,7 @@ export default function ProductTour() {
     return activeCategory.products;
   }, [activeCategory]);
 
-  // ===================================================
   // PRODUCT PAGINATION
-  // ===================================================
 
   const totalProductPages = Math.ceil(
     filteredProducts.length / PRODUCTS_PER_PAGE
@@ -462,19 +418,12 @@ export default function ProductTour() {
   const productStartIndex =
     (safeProductPage - 1) * PRODUCTS_PER_PAGE;
 
-  const productEndIndex = Math.min(
-    productStartIndex + PRODUCTS_PER_PAGE,
-    filteredProducts.length
-  );
-
   const visibleProducts = filteredProducts.slice(
     productStartIndex,
-    productEndIndex
+    productStartIndex + PRODUCTS_PER_PAGE
   );
 
-  // ===================================================
   // SCROLL TO CONTENT
-  // ===================================================
 
   const scrollToContent = () => {
     requestAnimationFrame(() => {
@@ -485,33 +434,23 @@ export default function ProductTour() {
     });
   };
 
-  // ===================================================
   // CATEGORY NAVIGATION
-  // ===================================================
 
   const openCategory = (categoryId) => {
     setSelectedCategory(categoryId);
-
     setProductPage(1);
-
     setSelectedImageIndex(null);
-
     scrollToContent();
   };
 
   const backToCategories = () => {
     setSelectedCategory(null);
-
     setProductPage(1);
-
     setSelectedImageIndex(null);
-
     scrollToContent();
   };
 
-  // ===================================================
   // CATEGORY PAGE CHANGE
-  // ===================================================
 
   const changeCategoryPage = (page) => {
     if (
@@ -523,13 +462,10 @@ export default function ProductTour() {
     }
 
     setCategoryPage(page);
-
     scrollToContent();
   };
 
-  // ===================================================
   // PRODUCT PAGE CHANGE
-  // ===================================================
 
   const changeProductPage = (page) => {
     if (
@@ -541,13 +477,10 @@ export default function ProductTour() {
     }
 
     setProductPage(page);
-
     scrollToContent();
   };
 
-  // ===================================================
   // FULLSCREEN IMAGE VIEWER
-  // ===================================================
 
   const galleryProducts = filteredProducts;
 
@@ -587,15 +520,12 @@ export default function ProductTour() {
       ? galleryProducts[selectedImageIndex]
       : null;
 
-  // ===================================================
   // KEYBOARD SUPPORT AND SCROLL LOCK
-  // ===================================================
 
   useEffect(() => {
     if (selectedImageIndex === null) return;
 
-    const previousOverflow =
-      document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
 
     document.body.style.overflow = "hidden";
 
@@ -630,13 +560,9 @@ export default function ProductTour() {
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow =
-        previousOverflow;
+      document.body.style.overflow = previousOverflow;
 
-      window.removeEventListener(
-        "keydown",
-        handleKeyDown
-      );
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [selectedImageIndex, galleryProducts.length]);
 
@@ -647,16 +573,13 @@ export default function ProductTour() {
   return (
     <div className="min-h-screen flex flex-col bg-[#faf7f2]">
 
-      {/* =================================================
-          MAIN CONTENT
-      ================================================= */}
+      {/* MAIN CONTENT */}
 
       <main className="flex-1 w-full pt-36 sm:pt-40 pb-14">
 
         {/* PAGE HEADING */}
 
         <section className="text-center px-5 mb-10">
-
           <p className="text-xs sm:text-sm tracking-[0.35em] text-[#a67c52]">
             OUR COLLECTION
           </p>
@@ -666,102 +589,71 @@ export default function ProductTour() {
           </h1>
 
           <div className="w-16 h-[2px] bg-[#a67c52] mx-auto mt-6" />
-
         </section>
 
-        {/* =================================================
-            CONTENT
-        ================================================= */}
+        {/* CONTENT */}
 
         <section
           ref={contentRef}
           className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 scroll-mt-28"
         >
 
-          {/* =================================================
-              CATEGORY GALLERY
-          ================================================= */}
+          {/* CATEGORY GALLERY */}
 
           {selectedCategory === null && (
             <>
-
-              {/* CATEGORY INTRO */}
-
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-
                 <div>
-
                   <h2 className="text-xl sm:text-2xl font-semibold text-[#2b2b2b]">
                     Explore Our Collections
                   </h2>
 
                   <p className="text-sm text-gray-500 mt-2">
-                    Select a category to discover
-                    our handcrafted products.
+                    Select a category to discover our handcrafted products.
                   </p>
-
                 </div>
 
                 <p className="text-xs sm:text-sm text-gray-500">
                   {categories.length} Collections
                 </p>
-
               </div>
 
-              {/* EMPTY CATEGORY LIST */}
-
               {categories.length === 0 ? (
-
                 <div className="text-center py-20 text-gray-500">
-                  No collections available.
-                  Please check your products folder.
+                  <p className="text-lg font-medium">
+                    No collections available.
+                  </p>
+
+                  <p className="text-sm mt-2">
+                    Please check your productTour folder and image filenames.
+                  </p>
                 </div>
-
               ) : (
-
                 <>
-
-                  {/* CATEGORY GRID */}
-
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-7">
-
                     {visibleCategories.map((category) => (
-
                       <CategoryCard
                         key={category.id}
                         category={category}
-                        onClick={() =>
-                          openCategory(category.id)
-                        }
+                        onClick={() => openCategory(category.id)}
                       />
-
                     ))}
-
                   </div>
-
-                  {/* CATEGORY PAGINATION */}
 
                   <Pagination
                     currentPage={safeCategoryPage}
                     totalPages={totalCategoryPages}
                     onPageChange={changeCategoryPage}
                   />
-
                 </>
-
               )}
-
             </>
           )}
 
-          {/* =================================================
-              IMAGES INSIDE SELECTED CATEGORY
-          ================================================= */}
+          {/* IMAGES INSIDE SELECTED CATEGORY */}
 
           {selectedCategory !== null && (
-
             <>
-
               {/* BACK BUTTON */}
 
               <button
@@ -769,19 +661,14 @@ export default function ProductTour() {
                 onClick={backToCategories}
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#2b2b2b] hover:text-[#5a3e2b] transition-colors mb-8 cursor-pointer"
               >
-
                 <ArrowLeft size={18} />
-
                 Back to Collections
-
               </button>
 
               {/* CATEGORY HEADING */}
 
               <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-
                 <div>
-
                   <p className="text-xs tracking-[0.2em] uppercase text-gray-500 mb-2">
                     Our Collection
                   </p>
@@ -789,62 +676,44 @@ export default function ProductTour() {
                   <h2 className="text-2xl sm:text-3xl font-semibold text-[#2b2b2b]">
                     {activeCategory?.name || "Products"}
                   </h2>
-
                 </div>
 
                 <p className="text-xs sm:text-sm text-gray-500">
                   {filteredProducts.length} Images
                 </p>
-
               </div>
 
-              {/* EMPTY IMAGE LIST */}
-
               {filteredProducts.length === 0 ? (
-
                 <div className="text-center py-20 text-gray-500">
                   No images available in this collection.
                 </div>
-
               ) : (
-
                 <>
-
                   {/* IMAGE GRID */}
 
                   <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
-
                     {visibleProducts.map((product) => (
-
                       <button
                         key={product.id}
                         type="button"
                         onClick={() => openImage(product)}
                         aria-label="View full-size image"
-                        className="group relative aspect-square overflow-hidden rounded-lg bg-white shadow-sm hover:shadow-lg transition-all duration-300 cursor-zoom-in"
+                        className="group relative aspect-square overflow-hidden rounded-lg bg-[#f1ede8] shadow-sm hover:shadow-lg transition-all duration-300 cursor-zoom-in flex items-center justify-center"
                       >
-
                         <PreviewImage
-                          sources={[
-                            product.galleryImage,
-                          ]}
+                          sources={[product.galleryImage]}
                           alt={product.imageName}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full object-contain transition-transform duration-500"
                         />
 
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center pointer-events-none">
                           <ZoomIn
                             size={28}
                             className="text-white opacity-0 group-hover:opacity-100 transition-opacity"
                           />
-
                         </div>
-
                       </button>
-
                     ))}
-
                   </div>
 
                   {/* PRODUCT IMAGE PAGINATION */}
@@ -854,31 +723,20 @@ export default function ProductTour() {
                     totalPages={totalProductPages}
                     onPageChange={changeProductPage}
                   />
-
                 </>
-
               )}
-
             </>
-
           )}
-
         </section>
-
       </main>
 
-      {/* =================================================
-          FOOTER
-      ================================================= */}
+      {/* FOOTER */}
 
       <Footer />
 
-      {/* =================================================
-          FULLSCREEN IMAGE VIEWER
-      ================================================= */}
+      {/* FULLSCREEN IMAGE VIEWER */}
 
       {selectedImage && (
-
         <div
           className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-4 sm:p-8"
           role="dialog"
@@ -886,7 +744,6 @@ export default function ProductTour() {
           aria-label="Product image preview"
           onClick={closeImage}
         >
-
           {/* CLOSE BUTTON */}
 
           <button
@@ -896,15 +753,12 @@ export default function ProductTour() {
             aria-label="Close image"
             className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 w-11 h-11 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
           >
-
             <X size={25} />
-
           </button>
 
           {/* PREVIOUS IMAGE */}
 
           {galleryProducts.length > 1 && (
-
             <button
               type="button"
               onClick={(event) => {
@@ -914,28 +768,24 @@ export default function ProductTour() {
               aria-label="Previous image"
               className="absolute left-3 sm:left-8 z-20 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
             >
-
               <ChevronLeft size={26} />
-
             </button>
-
           )}
 
           {/* FULL IMAGE */}
 
           <img
+            key={selectedImage.id}
             src={selectedImage.galleryImage}
             alt={selectedImage.imageName}
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-            className="max-w-full max-h-[85vh] object-contain rounded-sm select-none"
+            draggable="false"
+            onClick={(event) => event.stopPropagation()}
+            className="max-w-[calc(100%-64px)] max-h-[85vh] w-auto h-auto object-contain rounded-sm select-none"
           />
 
           {/* NEXT IMAGE */}
 
           {galleryProducts.length > 1 && (
-
             <button
               type="button"
               onClick={(event) => {
@@ -945,26 +795,17 @@ export default function ProductTour() {
               aria-label="Next image"
               className="absolute right-3 sm:right-8 z-20 w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30 transition-colors cursor-pointer"
             >
-
               <ChevronRight size={26} />
-
             </button>
-
           )}
 
           {/* IMAGE COUNTER */}
 
           <div className="absolute bottom-5 left-1/2 -translate-x-1/2 text-white/70 text-xs tracking-widest">
-
-            {selectedImageIndex + 1} /{" "}
-            {galleryProducts.length}
-
+            {selectedImageIndex + 1} / {galleryProducts.length}
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }
