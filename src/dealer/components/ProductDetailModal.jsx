@@ -8,7 +8,11 @@ import {
   Package,
   Ruler,
   Info,
+  MessageCircle,
+  Send,
+  X,
 } from "lucide-react";
+import axios from "axios";
 
 import BASE_URL from "../../config/api";
 
@@ -24,6 +28,15 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
     y: 50,
   });
 
+  const [storedSubCategories, setStoredSubCategories] = useState([]);
+  const [question, setQuestion] = useState("");
+  const [showQuestionBox, setShowQuestionBox] = useState(false);
+  const [sendingQuestion, setSendingQuestion] = useState(false);
+  const [questionMessage, setQuestionMessage] = useState({
+    type: "",
+    text: "",
+  });
+
   // Hide dealer navbar while product details are open.
   useEffect(() => {
     document.body.classList.add("product-detail-active");
@@ -31,6 +44,39 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
     return () => {
       document.body.classList.remove("product-detail-active");
     };
+  }, []);
+
+  // =====================================================
+  // FETCH SUBCATEGORIES
+  // =====================================================
+
+  useEffect(() => {
+    const fetchSubCategories = async () => {
+      try {
+        const response = await axios.get(
+          `${BASE_URL}/api/subcategories`
+        );
+
+        const data = response.data;
+
+        const records = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.subcategories)
+            ? data.subcategories
+            : Array.isArray(data?.data)
+              ? data.data
+              : [];
+
+        setStoredSubCategories(records);
+      } catch (error) {
+        console.error(
+          "Error fetching subcategories:",
+          error
+        );
+      }
+    };
+
+    fetchSubCategories();
   }, []);
 
   // =====================================================
@@ -150,6 +196,9 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
     setCurrentImageIndex(0);
     setFailedImages([]);
     setHovered(false);
+    setQuestion("");
+    setShowQuestionBox(false);
+    setQuestionMessage({ type: "", text: "" });
   }, [product?._id, product?.productCode]);
 
   // =====================================================
@@ -318,6 +367,114 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
     product.status === 1 ||
     product.status === "1" ||
     product.status === "Active";
+
+  // =====================================================
+  // SUBCATEGORY LOOKUP
+  // =====================================================
+
+  const matchedSubCategory = storedSubCategories.find(
+    (sub) =>
+      Number(sub.subcategory_serial_id) ===
+      Number(product.subcategory_serial_id)
+  );
+
+  const subCategoryName =
+    matchedSubCategory?.subcategory ||
+    product.subcategory ||
+    product.subCategory ||
+    "-";
+
+  // =====================================================
+  // ASK A QUESTION
+  // =====================================================
+
+  const handleAskQuestion = async (event) => {
+    event.preventDefault();
+
+    const trimmedQuestion = question.trim();
+
+    if (!trimmedQuestion) {
+      setQuestionMessage({
+        type: "error",
+        text: "Please enter your question.",
+      });
+      return;
+    }
+
+    if (!product._id) {
+      setQuestionMessage({
+        type: "error",
+        text: "Product information is missing.",
+      });
+      return;
+    }
+
+    setSendingQuestion(true);
+    setQuestionMessage({ type: "", text: "" });
+
+    try {
+      let dealer = {};
+
+      try {
+        dealer = JSON.parse(
+          localStorage.getItem("dealer") || "{}"
+        );
+      } catch {
+        dealer = {};
+      }
+
+      const dealerName =
+        dealer.firstName || dealer.lastName
+          ? `${dealer.firstName || ""} ${
+              dealer.lastName || ""
+            }`.trim()
+          : dealer.name || "";
+
+      const dealerId = dealer._id || dealer.id || "";
+
+      const payload = {
+        productId: product._id,
+        productCode,
+        productName: productDescription,
+        productImage: images[0] || "",
+        dealer: dealerId,
+        dealerName,
+        dealerEmail: dealer.email || "",
+        dealerCompany:
+          dealer.companyName || dealer.company || "",
+        question: trimmedQuestion,
+      };
+
+      const response = await axios.post(
+        `${BASE_URL}/api/faqs`,
+        payload
+      );
+
+      setQuestionMessage({
+        type: "success",
+        text:
+          response.data?.message ||
+          "Your question has been submitted successfully.",
+      });
+
+      setQuestion("");
+    } catch (error) {
+      console.error(
+        "Ask Question Error:",
+        error.response?.data || error
+      );
+
+      setQuestionMessage({
+        type: "error",
+        text:
+          error.response?.data?.message ||
+          error.message ||
+          "Unable to submit your question. Please try again.",
+      });
+    } finally {
+      setSendingQuestion(false);
+    }
+  };
 
   // =====================================================
   // JSX
@@ -520,11 +677,7 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
                     Sub Category
                   </span>
                   <span className="text-right text-sm font-medium text-gray-800">
-                    {Array.isArray(product.subCategory)
-                      ? product.subCategory.length
-                        ? product.subCategory.join(", ")
-                        : "-"
-                      : displayValue(product.subCategory)}
+                    {subCategoryName}
                   </span>
                 </div>
 
@@ -677,6 +830,8 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
                 </span>
               </div>
 
+              {/* ADD TO CART */}
+
               <button
                 type="button"
                 disabled={!isAvailable}
@@ -687,96 +842,94 @@ const ProductDetailModal = ({ product, onClose, onAddToCart }) => {
                 Add to Cart
               </button>
 
+              {/* ASK A QUESTION BUTTON */}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuestionBox((previous) => !previous);
+                  setQuestionMessage({ type: "", text: "" });
+                }}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-[#8b603b] bg-white px-5 py-3 font-semibold text-[#5a3e2b] transition hover:bg-[#faf7f2]"
+              >
+                {showQuestionBox ? (
+                  <X size={18} />
+                ) : (
+                  <MessageCircle size={18} />
+                )}
+                {showQuestionBox ? "Close Question" : "Ask a Question"}
+              </button>
+
+              {/* ASK A QUESTION FORM */}
+
+              {showQuestionBox && (
+                <form
+                  onSubmit={handleAskQuestion}
+                  className="mt-5 rounded-xl border border-[#eadbca] bg-[#faf7f2] p-4"
+                >
+                  <h3 className="mb-2 font-semibold text-[#5a3e2b]">
+                    Have a question about this product?
+                  </h3>
+
+                  <p className="mb-3 text-xs leading-relaxed text-gray-500">
+                    Send your question to our team. We will get back to you.
+                  </p>
+
+                  <textarea
+                    value={question}
+                    onChange={(event) => {
+                      setQuestion(event.target.value);
+                      if (questionMessage.text) {
+                        setQuestionMessage({
+                          type: "",
+                          text: "",
+                        });
+                      }
+                    }}
+                    rows={4}
+                    maxLength={1000}
+                    placeholder="Type your question here..."
+                    required
+                    className="w-full resize-y rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#8b603b] focus:ring-2 focus:ring-[#8b603b]/10"
+                  />
+
+                  <div className="mt-2 flex justify-end">
+                    <span className="text-xs text-gray-400">
+                      {question.length}/1000
+                    </span>
+                  </div>
+
+                  {questionMessage.text && (
+                    <p
+                      className={`mt-3 rounded-lg p-3 text-xs leading-relaxed ${
+                        questionMessage.type === "success"
+                          ? "bg-green-50 text-green-700"
+                          : "bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {questionMessage.text}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={sendingQuestion || !question.trim()}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#5a3e2b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#452f21] disabled:cursor-not-allowed disabled:bg-gray-400"
+                  >
+                    <Send size={16} />
+                    {sendingQuestion
+                      ? "Submitting..."
+                      : "Submit Question"}
+                  </button>
+                </form>
+              )}
+
               <p className="mt-4 text-center text-xs leading-relaxed text-gray-500">
                 Product details and dimensions are provided for dealer reference.
               </p>
             </div>
           </aside>
         </div>
-
-        {/* FULL WIDTH DESCRIPTION SECTION */}
-
-        <section className="mt-12 rounded-xl border border-gray-200 bg-white p-5 sm:p-8">
-          <div className="border-b border-gray-200 pb-4">
-            <h2 className="text-xl font-semibold text-gray-900">
-              Product Description
-            </h2>
-          </div>
-
-          <div className="py-6">
-            {product.description?.trim() ? (
-              <p className="whitespace-pre-line text-sm leading-8 text-gray-700">
-                {product.description}
-              </p>
-            ) : (
-              <p className="text-sm text-gray-500">
-                No product description available.
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* SPECIFICATIONS TABLE */}
-
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 sm:p-8">
-          <h2 className="mb-6 border-b border-gray-200 pb-4 text-xl font-semibold text-gray-900">
-            Product Specifications
-          </h2>
-
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <tbody>
-                <tr className="border-b border-gray-100">
-                  <td className="w-1/2 bg-gray-50 px-4 py-4 font-medium text-gray-600">
-                    Product Code
-                  </td>
-                  <td className="px-4 py-4 text-gray-800">
-                    {productCode}
-                  </td>
-                </tr>
-
-                <tr className="border-b border-gray-100">
-                  <td className="bg-gray-50 px-4 py-4 font-medium text-gray-600">
-                    Category
-                  </td>
-                  <td className="px-4 py-4 text-gray-800">
-                    {displayValue(product.category)}
-                  </td>
-                </tr>
-
-                <tr className="border-b border-gray-100">
-                  <td className="bg-gray-50 px-4 py-4 font-medium text-gray-600">
-                    Sub Category
-                  </td>
-                  <td className="px-4 py-4 text-gray-800">
-                    {Array.isArray(product.subCategory)
-                      ? product.subCategory.join(", ") || "-"
-                      : displayValue(product.subCategory)}
-                  </td>
-                </tr>
-
-                <tr className="border-b border-gray-100">
-                  <td className="bg-gray-50 px-4 py-4 font-medium text-gray-600">
-                    Number of Images
-                  </td>
-                  <td className="px-4 py-4 text-gray-800">
-                    {images.length}
-                  </td>
-                </tr>
-
-                <tr>
-                  <td className="bg-gray-50 px-4 py-4 font-medium text-gray-600">
-                    Product Status
-                  </td>
-                  <td className="px-4 py-4 text-gray-800">
-                    {isAvailable ? "Available" : "Unavailable"}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
       </div>
     </main>
   );

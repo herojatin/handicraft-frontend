@@ -8,3 +8,8 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Hide dealer navbar while product detail is open */
+body.product-detail-active .dealer-navbar {
+  display: none !important;
+}

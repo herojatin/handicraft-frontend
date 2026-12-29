@@ -229,15 +229,35 @@ const Categories = () => {
   // ==========================================
 
   const categories = useMemo(() => {
-    const map = new Map();
-    [...storedCategories, ...products.flatMap(p => toArray(p.category))]
-      .forEach(category => {
-        const id = getId(category);
-        const name = getName(category);
-        if (id && name && ![...map.values()].some(c => c.name.toLowerCase() === name.toLowerCase())) map.set(id, { id, name });
-      });
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [products, storedCategories]);
+  const map = new Map();
+
+  [...storedCategories, ...products.flatMap((p) => toArray(p.category))]
+    .forEach((category) => {
+      const id = getId(category);
+      const name = getName(category);
+
+      if (!id || !name) return;
+
+      const existing = [...map.values()].find(
+        (item) => item.name.toLowerCase() === name.toLowerCase()
+      );
+
+      if (!existing) {
+        map.set(id, {
+          id,
+          name,
+          serialId:
+            typeof category === "object"
+              ? category.serial_id ?? category.category_serial_id ?? null
+              : null,
+        });
+      }
+    });
+
+  return [...map.values()].sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+}, [products, storedCategories]);
 
   // ==========================================
   // INITIAL SELECTION + NAVBAR URL PARAMETERS
@@ -287,57 +307,61 @@ const Categories = () => {
   // ==========================================
 
   const subCategories = useMemo(() => {
-    const map = new Map();
-    const selected = categories.find(c => c.id === selectedCategory);
-    const stored = storedSubCategories.filter(sub => {
-      const parent = sub.category ?? sub.categoryId ?? sub.category_id;
-      return parent && sameReference(parent, selected);
-    });
-    [...stored, ...categoryProducts.flatMap(p =>
-      toArray(p.subCategory ?? p.subcategory ?? p.subcategories)
-    )].forEach(sub => {
-      const id = getId(sub);
-      const name = getName(sub);
-      if (id && name && !map.has(id)) map.set(id, { id, name });
-    });
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [categoryProducts, storedSubCategories, categories, selectedCategory]);
+  const selected = categories.find(
+    (category) => category.id === selectedCategory
+  );
+
+  if (!selected) return [];
+
+  return storedSubCategories
+    .filter((sub) => {
+      // Primary relationship: category serial ID
+      if (
+        selected.serialId != null &&
+        sub.category_serial_id != null
+      ) {
+        return (
+          Number(sub.category_serial_id) ===
+          Number(selected.serialId)
+        );
+      }
+
+      // Backward compatibility with ObjectId references
+      return String(sub.category) === String(selected.id);
+    })
+    .map((sub) => ({
+      id: String(sub.subcategory_serial_id),
+      name: sub.subcategory,
+    }))
+    .filter((sub) => sub.id && sub.name)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}, [storedSubCategories, categories, selectedCategory]);
 
   // ==========================================
   // FILTER PRODUCTS
   // ==========================================
 
   const filteredProducts = useMemo(() => {
-    if (showAllProducts || !selectedCategory) return products;
+  if (showAllProducts || !selectedCategory) {
+    return products;
+  }
 
-    if (!selectedSubCategory) {
-      return categoryProducts;
-    }
+  if (!selectedSubCategory) {
+    return categoryProducts;
+  }
 
-    const selected = subCategories.find(s =>
-      s.id === selectedSubCategory || s.name.toLowerCase() === selectedSubCategory.toLowerCase()
-    );
-    if (!selected) return [];
-    return categoryProducts.filter((product) => {
-      const byName = toArray(
-        product.subCategory ?? product.subcategory ?? product.subcategories
-      ).some(sub => sameReference(sub, selected));
-      const serial = product.subcategory_serial_id;
-      const matchingStored = storedSubCategories.find(sub =>
-        sameReference(sub, selected) &&
-        (String(sub.subcategory_serial_id ?? "") === String(serial ?? ""))
-      );
-      return byName || Boolean(matchingStored && serial != null);
-    });
-  }, [
-    products,
-    showAllProducts,
-    categoryProducts,
-    selectedCategory,
-    selectedSubCategory,
-    subCategories,
-    storedSubCategories,
-  ]);
+  return categoryProducts.filter(
+    (product) =>
+      Number(product.subcategory_serial_id) ===
+      Number(selectedSubCategory)
+  );
+}, [
+  products,
+  showAllProducts,
+  categoryProducts,
+  selectedCategory,
+  selectedSubCategory,
+]);
 
   // ==========================================
   // CATEGORY DISPLAY NAME
@@ -548,20 +572,18 @@ const Categories = () => {
                   );
 
                   const subMap = new Map();
-                  const storedForCategory = storedSubCategories.filter(sub => {
-                    const parent = sub.category ?? sub.categoryId ?? sub.category_id;
-                    return parent && sameReference(parent, category);
-                  });
-                  [...storedForCategory, ...relatedProducts.flatMap(product =>
-                    toArray(product.subCategory ?? product.subcategory ?? product.subcategories)
-                  )].forEach(sub => {
-                    const id = getId(sub);
-                    const name = getName(sub);
-                    if (id && name) subMap.set(id, { id, name });
-                  });
-                  const categorySubCategories = [...subMap.values()]
-                    .sort((a, b) => a.name.localeCompare(b.name));
-
+                  const storedForCategory = storedSubCategories.filter(
+  (sub) =>
+    Number(sub.category_serial_id) ===
+    Number(category.serialId)
+);
+                  const categorySubCategories = storedForCategory
+  .map((sub) => ({
+    id: String(sub.subcategory_serial_id),
+    name: sub.subcategory,
+  }))
+  .filter((sub) => sub.id && sub.name)
+  .sort((a, b) => a.name.localeCompare(b.name));
                   return (
                     <div
                       key={category.id}

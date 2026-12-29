@@ -246,7 +246,7 @@ useEffect(() => {
   };
 
   return (
-    <nav className="sticky top-0 z-50 w-full bg-white shadow-md">
+    <nav className="dealer-navbar sticky top-0 z-50 bg-white shadow-sm">
      {/* LOGO */}
 <div className="relative flex justify-center items-center py-4 border-b h-[112px]">
   <img
