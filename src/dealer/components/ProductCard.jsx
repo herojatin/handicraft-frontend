@@ -197,7 +197,7 @@ const ProductCard = ({
           PRODUCT IMAGE
       ====================================== */}
 
-      <div className="relative w-full h-64 bg-[#f8f4ef]">
+      <div className="relative w-full h-64 bg-[#f8f4ef] flex items-center justify-center p-2">
         <img
           key={mainImage}
           src={mainImage}
@@ -209,7 +209,7 @@ const ProductCard = ({
               e.currentTarget.src = DEFAULT_IMAGE;
             }
           }}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
         />
 
         {/* ======================================

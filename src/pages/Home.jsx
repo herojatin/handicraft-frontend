@@ -14,12 +14,12 @@ export default function Home() {
   const [current, setCurrent] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % slides.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [slides.length]);
+  const timeout = setTimeout(() => {
+    setCurrent((prev) => (prev + 1) % slides.length);
+  }, 10000);
 
+  return () => clearTimeout(timeout);
+}, [current, slides.length]);
   return (
     <>
      {/* HERO SECTION */}
@@ -50,18 +50,33 @@ export default function Home() {
     </h2>
 
     {/* Main Heading */}
-    <h1 className="text-[32px] sm:text-4xl md:text-6xl font-semibold 
-                   tracking-[0.15em] md:tracking-[0.25em] leading-[1.15] md:leading-tight mb-5 md:mb-8">
-      ARTS & CRAFTS
-    </h1>
+<h1
+  key={`heading-${current}`}
+  className="text-[32px] sm:text-4xl md:text-6xl font-semibold
+             tracking-[0.15em] md:tracking-[0.25em] leading-[1.15]
+             md:leading-tight mb-5 md:mb-8"
+>
+  {current === 0 && "ARTS & CRAFTS"}
+  {current === 1 && "HANDMADE"}
+  {current === 2 && "REFINED"}
+</h1>
 
-    {/* Description */}
-    <p className="max-w-[280px] sm:max-w-md md:max-w-xl 
-                  text-[13px] sm:text-sm md:text-base leading-relaxed mb-8 md:mb-10 opacity-90">
-      Haswani Handicrafts is a recognized export house manufacturing
-      exquisite wooden, iron and handcrafted products with decades of
-      craftsmanship and trust.
-    </p>
+{/* Description */}
+<p
+  key={`description-${current}`}
+  className="max-w-[280px] sm:max-w-md md:max-w-xl
+             text-[13px] sm:text-sm md:text-base leading-relaxed
+             mb-8 md:mb-10 opacity-90"
+>
+  {current === 0 &&
+  "Art and crafts allow us to see offices, homes and the world through artistic eyes. Antiques define our style of living. Haswani Handicrafts brings creativity and craftsmanship together, transforming artistic ideas into timeless creations."}
+
+{current === 1 &&
+  "Every handmade creation reflects the passion, dedication and skill of our artisans. At Haswani Handicrafts, we celebrate traditional craftsmanship by creating unique pieces that bring warmth, character and artistic beauty to every space."}
+
+{current === 2 &&
+  "Refined craftsmanship meets timeless elegance at Haswani Handicrafts. Our carefully crafted collections blend traditional artistry with sophisticated designs, bringing exceptional quality and distinctive style to modern living."}
+</p>
 
     {/* CTA */}
 <Link

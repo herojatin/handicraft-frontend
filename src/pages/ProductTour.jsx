@@ -31,7 +31,7 @@ const MAX_VISIBLE_PAGES = 5;
 // =====================================================
 
 const importedImages = import.meta.glob(
-  "../assets/productTour/**/*.{png,jpg,jpeg,jpe,webp,avif,gif}",
+  "../assets/productTour/**/*.{png,jpg,jpeg,jpe,webp,avif,gif,JPG}",
   {
     eager: true,
     query: "?url",
@@ -135,7 +135,19 @@ const buildLocalCategories = () => {
 };
 
 const LOCAL_CATEGORIES = buildLocalCategories();
+console.log("TOTAL IMPORTED FILES:", Object.keys(importedImages).length);
 
+console.table(
+  LOCAL_CATEGORIES.map((category) => ({
+    category: category.name,
+    productCount: category.products.length,
+  }))
+);
+
+console.log(
+  "ALL PRODUCT IMAGE PATHS:",
+  Object.keys(importedImages)
+);
 // =====================================================
 // IMAGE COMPONENT
 // =====================================================

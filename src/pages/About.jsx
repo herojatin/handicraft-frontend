@@ -26,10 +26,11 @@ export default function About() {
         </h1>
 
         <p className="text-gray-800 leading-relaxed mt-6">
-          Haswani Handicrafts is a Govt. Recognized Export House established in
-          1967. With decades of expertise in manufacturing handcrafted wooden,
-          iron and artisanal products, we have built a legacy of trust,
-          craftsmanship, and timeless design.
+         Haswani Handicrafts Jodhpur, is not an unknown name in the handicrafts industry of India. It was established in 1967 by Lt. Shree Ladharam Haswani which is taken over by third generation of the Haswani Family and coming generation. 
+         
+         <p>Haswani Handicrafts Jodhpur with unmatched experience in the handicraft industry make our unique presence in exporting Antiques, Doors, Columns, Jharokhas, Furniture, Boxes, Almirah, Industrial, Reclaimed , recycled products and many more. Our craftsman will identify clients need and crafted the product that helps our clients in their business. On matriculation scale we never compromise with the quality of the products less than 9 and always deliver the best quality product at 10 on the scale. </p>
+           
+           With the large infrastructure 25000 square meter of warehouse and decades of experience in the industry we understand our client needs and also suggest the best products to their business or home. By keeping that view in the mind we have ready stock of Antiques, Furniture, Industrial, Recycled, Reclaimed, Marble Articles, and many more products.
         </p>
 
         <p className="text-gray-600 leading-relaxed mt-6">
@@ -124,48 +125,76 @@ export default function About() {
               </div>
             ))}
           </div>
-          {/* BRAND HIGHLIGHTS */}
+ 
+{/* BRAND HIGHLIGHTS */}
 <section className="bg-[#faf7f2] py-16 px-6 border-t border-[#eee2cf]">
-  <div className="max-w-6xl mx-auto text-center">
+  <div className="max-w-5xl mx-auto text-center">
+
     <h2 className="text-sm tracking-[0.4em] text-[#a67c52] mb-12">
       WHY CHOOSE US
     </h2>
 
-    <div className="grid md:grid-cols-3 gap-10">
-      
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+      {/* INFRASTRUCTURE */}
       <div className="p-8 bg-white rounded-2xl shadow-lg border border-[#f1e7d6]">
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-3">
-          Timeless Craftsmanship
+        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-4">
+          INFRASTRUCTURE
         </h3>
         <p className="text-gray-600 text-sm leading-relaxed">
-          Every product reflects decades of handcrafted excellence, blending
-          traditional techniques with modern design sensibilities.
+          In around 25,000 square metres in Jodhpur, Rajasthan, India,
+          we present an extensive collection of fine Asian antiques,
+          original art and crafts, and exquisite accessories across
+          a wide range of price points.
         </p>
       </div>
 
+      {/* OUR PRESENCE */}
       <div className="p-8 bg-white rounded-2xl shadow-lg border border-[#f1e7d6]">
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-3">
-          Legacy Since 1967
+        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-4">
+          OUR PRESENCE
         </h3>
         <p className="text-gray-600 text-sm leading-relaxed">
-          With three generations of expertise, we have built a legacy rooted in
-          trust, authenticity, and uncompromising quality.
+          Based in Jodhpur, Rajasthan, our company brings together
+          more than 150 skilled craftspeople working under the guidance
+          of an experienced management team. Since 1967, we have
+          served international markets, including Europe, the USA
+          and the Gulf.
         </p>
       </div>
 
+      {/* OUR SPECIALITY */}
       <div className="p-8 bg-white rounded-2xl shadow-lg border border-[#f1e7d6]">
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-3">
-          Global Export Excellence
+        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-4">
+          OUR SPECIALITY
         </h3>
         <p className="text-gray-600 text-sm leading-relaxed">
-          As a Govt. recognized export house, our handcrafted collections are
-          trusted by partners and customers worldwide.
+          Our diverse collection includes doors, pillars, arches,
+          jharokhas, windows, cabinets, sideboards, boxes, colonial
+          and painted furniture, gift items, garden furniture,
+          marble articles, lamps, statues and much more.
+        </p>
+      </div>
+
+      {/* OUR LOCATION */}
+      <div className="p-8 bg-white rounded-2xl shadow-lg border border-[#f1e7d6]">
+        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-4">
+          OUR LOCATION
+        </h3>
+        <p className="text-gray-600 text-sm leading-relaxed">
+          C-13 B, Basni First Phase, Near Basni Railway Station,
+          Basni Industrial Area, Jodhpur - 342001, Rajasthan, India.
+          <br />
+          Phone: +91-291-2720336
+          <br />
+          Fax: +91-291-2741107
         </p>
       </div>
 
     </div>
   </div>
 </section>
+
 
         </div>
       </section>

@@ -152,53 +152,75 @@ useEffect(() => {
   }, []);
 
   const categories = useMemo(() => {
-    const map = new Map();
-    const all = [
-      ...storedCategories,
-      ...products.flatMap((product) => toArray(product.category)),
-    ];
+  const map = new Map();
 
-    all.forEach((category) => {
-      const id = getId(category);
-      const name = getName(category);
-      if (id && name && !map.has(id)) {
-        map.set(id, { id, name });
-      }
-    });
+  const all = [
+    ...storedCategories,
+    ...products.flatMap((product) => toArray(product.category)),
+  ];
 
-    return [...map.values()].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-    );
-  }, [storedCategories, products]);
+  all.forEach((category) => {
+    const id = getId(category);
+    const name = getName(category).trim();
+
+    // Deduplicate using category name instead of ID
+    const key = name.toLowerCase();
+
+    if (id && name && !map.has(key)) {
+      map.set(key, { id, name });
+    }
+  });
+
+  return [...map.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    })
+  );
+}, [storedCategories, products]);
 
   const getSubCategories = (category) => {
-    const relatedProducts = products.filter((product) =>
-      toArray(product.category).some((item) => sameReference(item, category))
-    );
+  const relatedProducts = products.filter((product) =>
+    toArray(product.category).some((item) =>
+      sameReference(item, category)
+    )
+  );
 
-    const fromCollection = storedSubCategories.filter((sub) => {
-      const parent = sub.category ?? sub.categoryId ?? sub.category_id;
-      return parent && sameReference(parent, category);
-    });
+  const fromCollection = storedSubCategories.filter((sub) => {
+    const parent = sub.category ?? sub.categoryId ?? sub.category_id;
+    return parent && sameReference(parent, category);
+  });
 
-    const map = new Map();
-    [
-      ...fromCollection,
-      ...relatedProducts.flatMap((product) =>
-        toArray(product.subCategory ?? product.subcategory ?? product.subcategories)
-      ),
-    ].forEach((sub) => {
-      const id = getId(sub);
-      const name = getName(sub);
-      if (id && name && !map.has(id)) {
-        map.set(id, { id, name });
-      }
-    });
+  const map = new Map();
 
-    return [...map.values()].sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-    );
-  };
+  [
+    ...fromCollection,
+    ...relatedProducts.flatMap((product) =>
+      toArray(
+        product.subCategory ??
+        product.subcategory ??
+        product.subcategories
+      )
+    ),
+  ].forEach((sub) => {
+    const id = getId(sub);
+    const name = getName(sub).trim();
+
+    // Deduplicate using subcategory name instead of ID
+    const key = name.toLowerCase();
+
+    if (id && name && !map.has(key)) {
+      map.set(key, { id, name });
+    }
+  });
+
+  return [...map.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    })
+  );
+};
 
   const handleLogout = () => {
     localStorage.removeItem("dealerToken");
@@ -260,12 +282,25 @@ useEffect(() => {
               </button>
 
               {categoryMenuOpen && (
-                <div
-                  className="absolute top-full left-0 right-0 bg-white border-t border-gray-200 shadow-2xl z-[100]"
-                  onMouseEnter={handleCategoryMouseEnter}
-                  onMouseLeave={handleCategoryMouseLeave}
-                >
-                  <div className="w-full max-w-[1600px] mx-auto px-12 py-10">
+                  <div
+                    className="
+                      absolute top-full
+                      left-1/2 -translate-x-1/2
+                      w-[min(1100px,calc(100vw-32px))]
+                      max-h-[45vh]
+                      overflow-y-auto
+                      overscroll-contain
+                      bg-white
+                      border border-gray-200
+                      rounded-b-xl
+                      shadow-2xl
+                      z-[100]
+                    "
+                    onMouseEnter={handleCategoryMouseEnter}
+                    onMouseLeave={handleCategoryMouseLeave}
+                    onWheel={(e) => e.stopPropagation()}
+                  >
+                  <div className="w-full mx-auto px-8 py-6">
                     {categoriesLoading && categories.length === 0 ? (
                       <div className="text-center py-10 text-gray-500 text-lg">
                         Loading Categories...
@@ -275,7 +310,7 @@ useEffect(() => {
                         {categoriesError || "No Categories Available"}
                       </div>
                     ) : (
-                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-16 gap-y-12">
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-8 gap-y-8">
                         {categories.map((category) => {
                           const subCategories = getSubCategories(category);
 

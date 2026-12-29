@@ -469,6 +469,9 @@ const Categories = () => {
     setSelectedProduct(product);
   };
 
+  const handleProductChange = (nextProduct) => {
+  setSelectedProduct(nextProduct);
+};
   const closeModal = () => {
     setSelectedProduct(null);
   };
@@ -843,13 +846,15 @@ const Categories = () => {
       ====================================== */}
 
       {selectedProduct && (
-        <QuickViewModal
-          product={selectedProduct}
-          onClose={closeModal}
-          onAddToCart={handleAddToCart}
-        />
-      )}
-
+  <QuickViewModal
+  product={selectedProduct}
+  products={filteredProducts}
+  storedSubCategories={storedSubCategories}
+  onProductChange={setSelectedProduct}
+  onClose={closeModal}
+  onAddToCart={handleAddToCart}
+/>
+)}
     </div>
   );
 };

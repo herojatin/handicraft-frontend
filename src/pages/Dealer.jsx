@@ -11,7 +11,6 @@ export default function DealerAuth() {
   const [activeTab, setActiveTab] = useState("login");
   const [showPassword, setShowPassword] = useState(false);
 
-  
   // ---------------- LOGIN ----------------
 
   const [loginData, setLoginData] = useState({
@@ -25,16 +24,13 @@ export default function DealerAuth() {
   const [registerData, setRegisterData] = useState({
     firstName: "",
     lastName: "",
-    companyName:"",
+    companyName: "",
     email: "",
     mobile: "",
-
     country: "",
     state: "",
     city: "",
-
     address: "",
-
     password: "",
     confirmPassword: "",
   });
@@ -114,104 +110,183 @@ export default function DealerAuth() {
 
   // ---------------- LOGIN SUBMIT ----------------
 
- 
-const handleLoginSubmit = async (e) => {
-  e.preventDefault();
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
 
-  try {
-    const response = await axios.post(
-      `${BASE_URL}/api/dealers/login`,
-      {
-        email: loginData.email.trim().toLowerCase(),
-        password: loginData.password,
+    try {
+      const response = await axios.post(
+        `${BASE_URL}/api/dealers/login`,
+        {
+          email: loginData.email.trim().toLowerCase(),
+          password: loginData.password,
+        }
+      );
+
+      const data = response.data;
+
+      if (!data.success || !data.token) {
+        alert(data.message || "Login failed");
+        return;
       }
-    );
 
-    const data = response.data;
+      localStorage.setItem("dealerToken", data.token);
 
-    if (!data.success || !data.token) {
-      alert(data.message || "Login failed");
-      return;
-    }
+      if (data.dealer) {
+        localStorage.setItem(
+          "dealer",
+          JSON.stringify(data.dealer)
+        );
+      }
 
-    // Save dealer authentication
-    localStorage.setItem("dealerToken", data.token);
+      navigate("/dealer", { replace: true });
 
-    // Save dealer information
-    if (data.dealer) {
-      localStorage.setItem(
-        "dealer",
-        JSON.stringify(data.dealer)
+    } catch (error) {
+      console.error("DEALER LOGIN ERROR:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to login. Please try again."
       );
     }
-
-    // Redirect after successful login
-    navigate("/dealer", { replace: true });
-
-  } catch (error) {
-    console.error("DEALER LOGIN ERROR:", error);
-
-    alert(
-      error.response?.data?.message ||
-      "Unable to login. Please try again."
-    );
-  }
-};
-
+  };
 
   // ---------------- REGISTER SUBMIT ----------------
 
   const handleRegisterSubmit = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (registerData.password !== registerData.confirmPassword) {
-    alert("Passwords do not match");
-    return;
-  }
+    const {
+      firstName,
+      lastName,
+      email,
+      mobile,
+      companyName,
+      country,
+      address,
+      password,
+      confirmPassword,
+    } = registerData;
 
-  try {
-    const response = await fetch(
-      `${BASE_URL}/api/dealers/register`,
-      {
+    // Trim and normalize values
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanMobile = mobile.trim();
+    const cleanFirstName = firstName.trim();
+    const cleanLastName = lastName.trim();
+    const cleanCompanyName = companyName.trim();
+    const cleanAddress = address.trim();
+
+    // Required field validation
+    // State and City are intentionally NOT required.
+    if (
+      !cleanFirstName ||
+      !cleanLastName ||
+      !cleanEmail ||
+      !cleanMobile ||
+      !cleanCompanyName ||
+      !country ||
+      !cleanAddress ||
+      !password ||
+      !confirmPassword
+    ) {
+      alert("Please fill in all the required fields.");
+      return;
+    }
+
+    // Name validation
+    const nameRegex = /^[A-Za-zÀ-ÿ\s'-]{2,50}$/;
+
+    if (!nameRegex.test(cleanFirstName)) {
+      alert("First name must contain 2–50 valid characters.");
+      return;
+    }
+
+    if (!nameRegex.test(cleanLastName)) {
+      alert("Last name must contain 2–50 valid characters.");
+      return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(cleanEmail)) {
+      alert("Please enter a valid email address.");
+      return;
+    }
+
+    // Mobile validation
+    const mobileDigits = cleanMobile.replace(/\D/g, "");
+
+    if (mobileDigits.length < 7 || mobileDigits.length > 15) {
+      alert("Please enter a valid mobile number (7–15 digits).");
+      return;
+    }
+
+    // Address validation
+    if (cleanAddress.length <5) {
+      alert("Please enter a complete address (at least 5 characters).");
+      return;
+    }
+
+    // Password validation
+   
+    if (!password.trim()) {
+      alert("Please enter a password.");
+      return;
+    }
+
+    // Confirm password
+    if (password !== confirmPassword) {
+      alert("Passwords do not match.");
+      return;
+    }
+
+    try {
+      const response = await fetch(`${BASE_URL}/api/dealers/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(registerData),
+        body: JSON.stringify({
+          ...registerData,
+          firstName: cleanFirstName,
+          lastName: cleanLastName,
+          email: cleanEmail,
+          mobile: cleanMobile,
+          companyName: cleanCompanyName,
+          address: cleanAddress,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || "Dealer registration failed.");
+        return;
       }
-    );
 
-    const data = await response.json();
+      alert(data.message || "Registration successful!");
 
-    if (!response.ok) {
-      alert(data.message);
-      return;
+      setRegisterData({
+        firstName: "",
+        lastName: "",
+        email: "",
+        mobile: "",
+        companyName: "",
+        country: "",
+        state: "",
+        city: "",
+        address: "",
+        password: "",
+        confirmPassword: "",
+      });
+
+      setActiveTab("login");
+
+    } catch (error) {
+      console.error("Dealer registration error:", error);
+      alert("Unable to connect to the server. Please try again.");
     }
-
-    alert(data.message);
-
-    // ✅ Reset the form after successful registration
-    setRegisterData({
-      firstName: "",
-      lastName: "",
-      email: "",
-      mobile: "",
-      country: "",
-      state: "",
-      city: "",
-      address: "",
-      password: "",
-      confirmPassword: "",
-    });
-
-    // Optional: Switch back to Login tab
-    setActiveTab("login");
-
-  } catch (error) {
-    console.error(error);
-    alert("Registration failed.");
-  }
-};
+  };
 
   return (
     <section className="bg-[#faf7f2] min-h-screen pt-44 pb-20 px-6">
@@ -272,9 +347,7 @@ const handleLoginSubmit = async (e) => {
                 <div>
 
                   <label className="block mb-2 text-sm font-medium">
-
                     Email Address
-
                   </label>
 
                   <input
@@ -289,24 +362,26 @@ const handleLoginSubmit = async (e) => {
                 </div>
 
                 <div className="relative">
-  <input
-    type={showPassword ? "text" : "password"}
-    name="password"
-    placeholder="Password"
-    value={loginData.password}
-    onChange={handleLoginChange}
-    className="w-full h-14 rounded-xl border border-gray-300 px-4 pr-12 focus:outline-none focus:ring-2 focus:ring-[#b18152]"
-    required
-  />
 
-  <button
-    type="button"
-    onClick={() => setShowPassword(!showPassword)}
-    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#b18152]"
-  >
-    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-  </button>
-</div>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    placeholder="Password"
+                    value={loginData.password}
+                    onChange={handleLoginChange}
+                    className="w-full h-14 rounded-xl border border-gray-300 px-4 pr-12 focus:outline-none focus:ring-2 focus:ring-[#b18152]"
+                    required
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#b18152]"
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+
+                </div>
 
                 <div className="flex justify-between text-sm">
 
@@ -344,337 +419,351 @@ const handleLoginSubmit = async (e) => {
 
           )}
 
-         {/* ================= REGISTER ================= */}
+          {/* ================= REGISTER ================= */}
 
-{activeTab === "register" && (
-  <div className="px-10 py-10">
+          {activeTab === "register" && (
 
-    {/* Heading */}
+            <div className="px-10 py-10">
 
-    <div className="text-center mb-10">
-      <h2 className="text-3xl font-bold text-[#5a3e2b]">
-        Dealer Registration
-      </h2>
+              {/* Heading */}
 
-      <p className="mt-3 text-gray-500 max-w-2xl mx-auto">
-        Complete the form below to apply as an authorized Haswani Handicrafts
-        dealer. Our team will review your application and contact you shortly.
-      </p>
-    </div>
+              <div className="text-center mb-10">
 
-    <form
-      onSubmit={handleRegisterSubmit}
-      className="space-y-10"
-    >
+                <h2 className="text-3xl font-bold text-[#5a3e2b]">
+                  Dealer Registration
+                </h2>
 
-      {/* ================= Personal Information ================= */}
+                <p className="mt-3 text-gray-500 max-w-2xl mx-auto">
+                  Complete the form below to apply as an authorized Haswani Handicrafts
+                  dealer. Our team will review your application and contact you shortly.
+                </p>
 
-      <div className="border border-[#ede1d1] rounded-2xl p-8">
+              </div>
 
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
-          Personal Information
-        </h3>
+              <form
+                onSubmit={handleRegisterSubmit}
+                className="space-y-10"
+              >
 
-        <div className="grid md:grid-cols-2 gap-6">
+                {/* ================= Personal Information ================= */}
 
-          <div>
-            <label className="block mb-2 font-medium">
-              First Name
-            </label>
+                <div className="border border-[#ede1d1] rounded-2xl p-8">
 
-            <input
-              type="text"
-              name="firstName"
-              value={registerData.firstName}
-              onChange={handleRegisterChange}
-              placeholder="Enter First Name"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-          </div>
+                  <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
+                    Personal Information
+                  </h3>
 
-          <div>
-            <label className="block mb-2 font-medium">
-              Last Name
-            </label>
+                  <div className="grid md:grid-cols-2 gap-6">
 
-            <input
-              type="text"
-              name="lastName"
-              value={registerData.lastName}
-              onChange={handleRegisterChange}
-              placeholder="Enter Last Name"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-          </div>
+                    <div>
 
-          <div>
-            <label className="block mb-2 font-medium">
-              Email Address
-            </label>
+                      <label className="block mb-2 font-medium">
+                        First Name
+                      </label>
 
-            <input
-              type="email"
-              name="email"
-              value={registerData.email}
-              onChange={handleRegisterChange}
-              placeholder="Enter Email Address"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-          </div>
+                      <input
+                        type="text"
+                        name="firstName"
+                        value={registerData.firstName}
+                        onChange={handleRegisterChange}
+                        placeholder="Enter First Name"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
 
-          <div>
-            <label className="block mb-2 font-medium">
-              Mobile Number
-            </label>
+                    </div>
 
-            <input
-              type="text"
-              name="mobile"
-              value={registerData.mobile}
-              onChange={handleRegisterChange}
-              placeholder="Enter Mobile Number"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-          </div>
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Last Name
+                      </label>
+
+                      <input
+                        type="text"
+                        name="lastName"
+                        value={registerData.lastName}
+                        onChange={handleRegisterChange}
+                        placeholder="Enter Last Name"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
+
+                    </div>
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Email Address
+                      </label>
+
+                      <input
+                        type="email"
+                        name="email"
+                        value={registerData.email}
+                        onChange={handleRegisterChange}
+                        placeholder="Enter Email Address"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
+
+                    </div>
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Mobile Number
+                      </label>
+
+                      <input
+                        type="text"
+                        name="mobile"
+                        value={registerData.mobile}
+                        onChange={handleRegisterChange}
+                        placeholder="Enter Mobile Number"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                {/* ================= Business Information ================= */}
+
+                <div className="border border-[#ede1d1] rounded-2xl p-8">
+
+                  <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
+                    Business Information
+                  </h3>
+
+                  <div>
+
+                    <label className="block mb-2 font-medium">
+                      Company Name
+                    </label>
+
+                    <input
+                      type="text"
+                      name="companyName"
+                      value={registerData.companyName}
+                      onChange={handleRegisterChange}
+                      placeholder="Enter Company Name"
+                      className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                      required
+                    />
+
+                  </div>
+
+                </div>
+
+                {/* ================= Location ================= */}
+
+                <div className="border border-[#ede1d1] rounded-2xl p-8">
+
+                  <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
+                    Location Details
+                  </h3>
+
+                  <div className="grid md:grid-cols-3 gap-6">
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Country
+                      </label>
+
+                      <select
+                        onChange={handleCountryChange}
+                        className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      >
+
+                        <option value="">Select Country</option>
+
+                        {countries.map((country) => (
+                          <option
+                            key={country.isoCode}
+                            value={country.isoCode}
+                          >
+                            {country.name}
+                          </option>
+                        ))}
+
+                      </select>
+
+                    </div>
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        State
+                      </label>
+
+                      <select
+                        onChange={handleStateChange}
+                        className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                      >
+
+                        <option value="">Select State</option>
+
+                        {states.map((state) => (
+                          <option
+                            key={state.isoCode}
+                            value={state.isoCode}
+                          >
+                            {state.name}
+                          </option>
+                        ))}
+
+                      </select>
+
+                    </div>
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        City
+                      </label>
+
+                      <select
+                        onChange={handleCityChange}
+                        className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                      >
+
+                        <option value="">Select City</option>
+
+                        {cities.map((city, index) => (
+                          <option
+                            key={index}
+                            value={city.name}
+                          >
+                            {city.name}
+                          </option>
+                        ))}
+
+                      </select>
+
+                    </div>
+
+                  </div>
+
+                  <div className="mt-6">
+
+                    <label className="block mb-2 font-medium">
+                      Address
+                    </label>
+
+                    <textarea
+                      rows={4}
+                      name="address"
+                      value={registerData.address}
+                      onChange={handleRegisterChange}
+                      placeholder="Enter Complete Address"
+                      className="w-full rounded-xl border border-gray-300 p-5 focus:ring-2 focus:ring-[#d7b28b] outline-none resize-none"
+                      required
+                    />
+
+                  </div>
+
+                </div>
+
+                {/* ================= Account Security ================= */}
+
+                <div className="border border-[#ede1d1] rounded-2xl p-8">
+
+                  <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
+                    Account Security
+                  </h3>
+
+                  
+                  <div className="grid md:grid-cols-2 gap-6">
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Password
+                      </label>
+
+                      <input
+                        type="password"
+                        name="password"
+                        value={registerData.password}
+                        onChange={handleRegisterChange}
+                        placeholder="Create Password"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
+
+                    </div>
+
+                    <div>
+
+                      <label className="block mb-2 font-medium">
+                        Confirm Password
+                      </label>
+
+                      <input
+                        type="password"
+                        name="confirmPassword"
+                        value={registerData.confirmPassword}
+                        onChange={handleRegisterChange}
+                        placeholder="Confirm Password"
+                        className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
+                        required
+                      />
+
+                    </div>
+
+                  </div>
+
+                </div>
+
+                {/* ================= Register Button ================= */}
+
+                <div>
+
+                  <button
+                    type="submit"
+                    className="w-full h-14 rounded-xl bg-[#b18152] hover:bg-[#94663f] text-white text-lg font-semibold tracking-wide transition-all duration-300 shadow-lg hover:shadow-xl"
+                  >
+                    Register as Dealer
+                  </button>
+
+                </div>
+
+                {/* ================= Login Link ================= */}
+
+                <div className="text-center">
+
+                  <p className="text-gray-600">
+
+                    Already have a dealer account?
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("login")}
+                      className="ml-2 text-[#b18152] font-semibold hover:underline"
+                    >
+                      Login Here
+                    </button>
+
+                  </p>
+
+                </div>
+
+              </form>
+
+            </div>
+
+          )}
 
         </div>
 
       </div>
 
-      {/* ================= Business Information ================= */}
-
-      <div className="border border-[#ede1d1] rounded-2xl p-8">
-
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
-          Business Information
-        </h3>
-
-        <div>
-
-          <label className="block mb-2 font-medium">
-            Company Name
-          </label>
-
-          <input
-            type="text"
-            name="companyName"
-            value={registerData.companyName}
-            onChange={handleRegisterChange}
-            placeholder="Enter Company Name"
-            className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-            required
-          />
-
-        </div>
-
-      </div>
-
-      {/* ================= Location ================= */}
-
-      <div className="border border-[#ede1d1] rounded-2xl p-8">
-
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
-          Location Details
-        </h3>
-
-        <div className="grid md:grid-cols-3 gap-6">
-
-          <div>
-
-            <label className="block mb-2 font-medium">
-              Country
-            </label>
-
-            <select
-              onChange={handleCountryChange}
-              className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            >
-              <option value="">Select Country</option>
-
-              {countries.map((country) => (
-                <option
-                  key={country.isoCode}
-                  value={country.isoCode}
-                >
-                  {country.name}
-                </option>
-              ))}
-
-            </select>
-
-          </div>
-
-          <div>
-
-            <label className="block mb-2 font-medium">
-              State
-            </label>
-
-            <select
-              onChange={handleStateChange}
-              className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            >
-              <option value="">Select State</option>
-
-              {states.map((state) => (
-                <option
-                  key={state.isoCode}
-                  value={state.isoCode}
-                >
-                  {state.name}
-                </option>
-              ))}
-
-            </select>
-
-          </div>
-
-          <div>
-
-            <label className="block mb-2 font-medium">
-              City
-            </label>
-
-            <select
-              onChange={handleCityChange}
-              className="w-full h-14 px-4 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            >
-              <option value="">Select City</option>
-
-              {cities.map((city, index) => (
-                <option
-                  key={index}
-                  value={city.name}
-                >
-                  {city.name}
-                </option>
-              ))}
-
-            </select>
-
-          </div>
-
-        </div>
-
-        <div className="mt-6">
-
-          <label className="block mb-2 font-medium">
-            Address
-          </label>
-
-          <textarea
-            rows={4}
-            name="address"
-            value={registerData.address}
-            onChange={handleRegisterChange}
-            placeholder="Enter Complete Address"
-            className="w-full rounded-xl border border-gray-300 p-5 focus:ring-2 focus:ring-[#d7b28b] outline-none resize-none"
-            required
-          />
-
-        </div>
-
-      </div>
-
-      {/* ================= Account Security ================= */}
-
-      <div className="border border-[#ede1d1] rounded-2xl p-8">
-
-        <h3 className="text-xl font-semibold text-[#5a3e2b] mb-6">
-          Account Security
-        </h3>
-
-        <div className="grid md:grid-cols-2 gap-6">
-
-          <div>
-
-            <label className="block mb-2 font-medium">
-              Password
-            </label>
-
-            <input
-              type="password"
-              name="password"
-              value={registerData.password}
-              onChange={handleRegisterChange}
-              placeholder="Create Password"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-
-          </div>
-
-          <div>
-
-            <label className="block mb-2 font-medium">
-              Confirm Password
-            </label>
-
-            <input
-              type="password"
-              name="confirmPassword"
-              value={registerData.confirmPassword}
-              onChange={handleRegisterChange}
-              placeholder="Confirm Password"
-              className="w-full h-14 px-5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#d7b28b] outline-none"
-              required
-            />
-
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* ================= Register Button ================= */}
-
-      <div>
-
-        <button
-          type="submit"
-          className="w-full h-14 rounded-xl bg-[#b18152] hover:bg-[#94663f] text-white text-lg font-semibold tracking-wide transition-all duration-300 shadow-lg hover:shadow-xl"
-        >
-          Register as Dealer
-        </button>
-
-      </div>
-
-      {/* ================= Login Link ================= */}
-
-      <div className="text-center">
-
-        <p className="text-gray-600">
-
-          Already have a dealer account?
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("login")}
-            className="ml-2 text-[#b18152] font-semibold hover:underline"
-          >
-            Login Here
-          </button>
-
-        </p>
-
-      </div>
-
-    </form>
-
-  </div>
-
-             )}
-    </div>
-  </div>
-</section>
-);
+    </section>
+  );
 }
-
-        
